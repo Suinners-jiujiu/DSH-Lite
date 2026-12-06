@@ -601,11 +601,14 @@ void main() {
       expect(client.prompts.last.requestId, isNot(requestId));
     });
 
-    test('an echo before the failure means it got there', () async {
+    testWidgets('an echo before the failure means it got there', (tester) async {
+      await inTestClock(tester);
       client.promptResult = Completer<String>();
       final result = chat().send('已送达');
-      await settle();
+      await tester.pump();
       final requestId = client.prompts.single.requestId;
+      expect(requestId, isNotNull);
+      expect(state().pending.single.requestId, requestId);
       client.events.add(
         SessionLogEvent.fromJson({
           'seq': 1,
@@ -621,11 +624,14 @@ void main() {
           },
         }),
       );
-      await settle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
       expect(state().pending, isEmpty);
       client.promptResult!.completeError(const DshCarrierLostException('gone'));
       expect(await result, isTrue);
       expect(state().error, isNull);
+      expect(state().items.whereType<UserChatItem>().single.requestId, requestId);
+      expect(client.prompts, hasLength(1));
     });
   });
 

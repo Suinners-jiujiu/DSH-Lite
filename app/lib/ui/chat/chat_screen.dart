@@ -1967,7 +1967,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           body: NativeComposerScope(
             host: _nativeHost,
             ref: ref,
-            child: PetStage(
+            child: PetStage.whenEnabled(
               sessionId: sessionId,
               aside: typing,
               child: CustomMultiChildLayout(

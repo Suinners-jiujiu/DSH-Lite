@@ -22,6 +22,7 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../lite_features.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
 import '../state/android_features.dart' show operatingSystemProvider;
@@ -180,8 +181,8 @@ final extraSkillLoadersProvider = Provider<List<UiSkillBundleLoader>>((ref) {
     () => loadUiSkillBundle(null, pluginSkillName),
     () => loadUiSkillBundle(null, guideSkillName, os),
     () => loadUiSkillBundle(null, supportSkillName),
-    () => loadUiSkillBundle(null, companionAdaptSkillName),
-    () => loadUiSkillBundle(null, petThemeSkillName),
+    if (liteEntertainmentEnabled) () => loadUiSkillBundle(null, companionAdaptSkillName),
+    if (liteEntertainmentEnabled) () => loadUiSkillBundle(null, petThemeSkillName),
   ];
 });
 

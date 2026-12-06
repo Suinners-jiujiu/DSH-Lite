@@ -3,7 +3,7 @@
 // window.__dshAppOpen(target) once to land on a page the official web client
 // has no URL for:
 //
-//   {session: id}             open a session (stored selection + one load)
+//   {session: id}             open its sidebar row (one restore load if hidden)
 //   {panel: 'plugins'|'schedules'}
 //   {panel: 'cordis'}         the Cordis plugin panel (sidebar footer badge)
 //   {settings: id, settingsLabels?: [names]}  a settings section; true: dialog only
@@ -42,6 +42,8 @@
   var BLANK_SETTLE_MS = 1500;
   // How long an open may keep looking once the page has booted.
   var STEPS_MS = 15000;
+  // On a reconnect the WebView can stay blank before it mounts any boot UI.
+  var SESSION_BOOT_MS = 120000;
   // Where the Plugins page marks a card: a bundle's package name, an
   // official item's id.
   var CARD_MARKS = ['data-plugin-package', 'data-plugin-item'];
@@ -102,9 +104,26 @@
   function waitFor(find, ms, r) {
     var until = Date.now() + (ms || 8000);
     if (r && r.until < until) until = r.until;
+    var blockedFrom = null;
     return new Promise(function (resolve) {
       (function tick() {
         if (r && r.stopped) return resolve(null);
+        // A preview notice can also appear after the sidebar has mounted.
+        if (r && r.booted && r.seekingSession && document.querySelector('#root[inert]')) {
+          var now = Date.now();
+          if (blockedFrom === null) blockedFrom = now;
+          if (now - blockedFrom >= SESSION_BOOT_MS) {
+            r.until = 0;
+            return resolve(null);
+          }
+          return setTimeout(tick, 120);
+        }
+        if (blockedFrom !== null) {
+          var paused = Date.now() - blockedFrom;
+          until += paused;
+          r.until += paused;
+          blockedFrom = null;
+        }
         var el = null;
         try { el = find(); } catch (e) {}
         if (el) return resolve(el);
@@ -126,7 +145,11 @@
   // bridges' own clicks and events are untrusted), and only once the page
   // has booted (a tap on a page still loading changes nothing yet).
   function takeOver(e) {
-    if (current && current.booted && e && e.isTrusted) current.stopped = true;
+    if (!current || !e || !e.isTrusted) return;
+    if (current.seekingSession && document.querySelector('#root[inert]')) return;
+    // The previous conversation can become interactive before the sidebar.
+    if (current.booted || (current.seekingSession && e.target && e.target.closest &&
+        e.target.closest('[data-slot="main.conversation"]'))) current.stopped = true;
   }
   document.addEventListener('pointerdown', takeOver, true);
   document.addEventListener('keydown', takeOver, true);
@@ -168,6 +191,17 @@
     } catch (e) {
       return null;
     }
+  }
+
+  function showingSession(id) {
+    var body = document.querySelector('[data-slot="main.conversation"] [data-conversation-content]');
+    return body && body.getAttribute('data-conversation-session') === id;
+  }
+
+  function sessionRow(id) {
+    return document.querySelector(
+      '[data-slot="sidebar"] [role="treeitem"][data-row-key="session:' + CSS.escape(id) + '"]:not([aria-description])'
+    );
   }
 
   async function openPanel(r, key) {
@@ -420,21 +454,34 @@
 
   window.__dshAppCompose = async function (draft) {
     var result = { text: false, files: 0 };
-    // iOS correlates overlapping replies; legacy callers keep the same shape.
+    // Correlate bound shares; legacy callers keep the same shape.
     if (draft && typeof draft.requestId === 'string') result.requestId = draft.requestId;
+    var ownsNew = draft && draft.openNewSession === true;
+    if (ownsNew) result.targetUnavailable = true;
+    if (ownsNew && Object.prototype.hasOwnProperty.call(draft, 'retryFrom') &&
+        (!window.__dshAppState || window.__dshAppState.session() !== draft.retryFrom)) {
+      return post('DshAppCompose', result);
+    }
+    var expired = function () { return ownsNew && Date.now() >= draft.expiresAt; };
+    if (expired()) return post('DshAppCompose', result);
+    if (ownsNew) window.__dshAppOpen({ newSession: true, confirmNewSession: true });
     // After whatever the app opened just before (a new conversation).
     var opening = window.__dshAppOpening;
     var opened;
     try { opened = await opening; } catch (e) { opened = false; }
-    if (draft && draft.requireOpenedTarget === true) {
+    if (ownsNew || (draft && draft.requireOpenedTarget === true)) {
       // That opening is answered for now: one that failed mustn't refuse every later compose.
       if (window.__dshAppOpening === opening) window.__dshAppOpening = undefined;
       if (opening !== undefined && opened !== true) return post('DshAppCompose', result);
+      if (ownsNew && !(opening && opening.newSessionBinding && opening.newSessionBinding.confirmedSession)) {
+        return post('DshAppCompose', result);
+      }
     }
     var editor = await waitFor(composerEditor, 10000);
-    if (!editor) return post('DshAppCompose', result);
-    if (draft && draft.requireOpenedTarget === true && opening && opening.newSessionBinding &&
+    if (!editor || expired()) return post('DshAppCompose', result);
+    if ((ownsNew || (draft && draft.requireOpenedTarget === true)) && opening && opening.newSessionBinding &&
         composerSession(editor) !== opening.newSessionBinding.confirmedSession) return post('DshAppCompose', result);
+    if (ownsNew) delete result.targetUnavailable;
     var text = (draft && draft.text) || '';
     var files = (draft && draft.files) || [];
     editor.focus();
@@ -457,7 +504,8 @@
     var landed = function () { return !probe || (editor.textContent || '').indexOf(probe) >= 0; };
     var canFallback = !draft || draft.guardTextFallback !== true ||
       (editor.isConnected && document.activeElement === editor);
-    if (text && !landed() && (editor.textContent || '') === before && canFallback) {
+    if (text && !landed() && (editor.textContent || '') === before && canFallback && !expired() &&
+        (!ownsNew || composerSession(editor) === opening.newSessionBinding.confirmedSession)) {
       // No paste handling for text: type it in instead.
       try { document.execCommand('insertText', false, text); } catch (e) {}
       await sleep(200);
@@ -508,27 +556,49 @@
   // [target] as the one open that acts from now on.
   function start(target) {
     if (current) current.stopped = true;
-    var r = (current = { booted: false, stopped: false, until: Infinity });
+    var r = (current = { booted: false, stopped: false, until: Infinity, seekingSession: !!target.session });
     var opening = run(r, target);
     if (target.newSession && target.confirmNewSession === true) opening.newSessionBinding = r;
     return opening;
   }
 
   async function run(r, target) {
-    if (!(await waitFor(sidebar, 15000, r))) return finish(r, false, 'boot');
+    function readySidebar() {
+      if (r.seekingSession && (document.querySelector('#root[inert]') ||
+          document.querySelector('[data-dsh-boot]'))) return null;
+      return sidebar();
+    }
+    if (!(await waitFor(readySidebar, r.seekingSession ? SESSION_BOOT_MS : STEPS_MS, r))) {
+      return finish(r, false, 'boot');
+    }
     r.booted = true;
     r.until = Date.now() + STEPS_MS;
     if (target.session) {
-      if (storedSession() !== target.session) return finish(r, false, 'session');
-      // Selected but not on screen (a global panel is): boot shows it.
-      var shown = await waitFor(function () {
-        return document.querySelector('[data-slot="conversation.session"]');
-      }, 3000, r);
-      if (!shown) {
+      var id = target.session;
+      var ungrouped = '[data-slot="sidebar"] [role="treeitem"][data-row-key="workspace:"]';
+      var expanded = false;
+      // Sidebar and current conversation hydrate independently on a cold host.
+      // A stored choice alone (or the blank conversation's slot) proves nothing.
+      var destination = await waitFor(function () {
+        var match = showingSession(id) || sessionRow(id);
+        // Native conversations commonly live in Ungrouped. Its treeitem
+        // toggles disclosure; the neighbouring '+' would create a session.
+        if (!match && !expanded) expanded = press(r, document.querySelector(ungrouped + '[aria-expanded="false"]'));
+        return match;
+      }, target.hopped ? STEPS_MS : 8000, r);
+      if (!destination) {
+        if (expanded) press(r, document.querySelector(ungrouped + '[aria-expanded="true"]'));
+        // A collapsed workspace may not render its rows. Keep the official
+        // client's restore path, at most once, then verify the rendered ID.
         if (target.hopped || !live(r)) return finish(r, false, 'session');
         if (current === r) current = null;
         return hop(target);
       }
+      if (destination !== true &&
+          (!press(r, destination) || !(await waitFor(function () { return showingSession(id); }, STEPS_MS, r)))) {
+        return finish(r, false, 'session');
+      }
+      r.seekingSession = false;
     }
     var ok = true;
     var step = null;
@@ -567,13 +637,6 @@
 
   window.__dshAppOpen = function (target) {
     if (!target) return;
-    // A session is picked by the stored selection the client restores at
-    // boot (there are no session URLs): store it, load once more, go on there.
-    if (target.session && storedSession() !== target.session) {
-      if (current) current.stopped = true;
-      current = null;
-      return hop(target);
-    }
     window.__dshAppOpening = start(target);
   };
 

@@ -413,7 +413,7 @@ internal object PetOverlay {
     }
 
     private fun openCompanion() = openIntent(Intent(app, MainActivity::class.java)
-        .setAction(Intent.ACTION_VIEW).setData(Uri.parse("dshgo://open/companion")), companionName)
+        .setAction(Intent.ACTION_VIEW).setData(Uri.parse("dshlite://open/companion")), companionName)
 
     fun setEnabled(on: Boolean): Map<String, Any?> {
         if (!on) capture.invalidate()

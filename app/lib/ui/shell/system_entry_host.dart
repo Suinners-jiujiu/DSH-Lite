@@ -21,6 +21,8 @@
 // Arrivals wait for this widget (the home shell): during the splash or
 // onboarding they are held, natively and in the bridges.
 
+import '../../lite_features.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -99,7 +101,7 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
     }
     // A lone character card goes to 酒馆.
     if (share.files case [final file]
-        when share.skipped.isEmpty && await isTavernCardFile(File(file.path), file.name)) {
+        when liteEntertainmentEnabled && share.skipped.isEmpty && await isTavernCardFile(File(file.path), file.name)) {
       final ui = ref.read(linkRouterProvider).context ?? (mounted ? context : null);
       if (ui != null && ui.mounted) await openTavernCardFile(ui, ref, File(file.path), file.name);
       // HarmonyOS's inbox holds the batch until it is used: the card has been read.
@@ -108,7 +110,7 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
     }
     // DeepSeek's chat export goes to 酒馆 too, to be continued there.
     if (share.files case [final file]
-        when share.skipped.isEmpty &&
+        when liteEntertainmentEnabled && share.skipped.isEmpty &&
             file.name.toLowerCase().endsWith('.zip') &&
             await compute(isDeepSeekExport, file.path)) {
       final ui = ref.read(linkRouterProvider).context ?? (mounted ? context : null);
@@ -144,7 +146,7 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
   }
 
   Future<void> _onEntry(LauncherEntry entry) async {
-    if (entry is OpenChatEntry) {
+    if (liteEntertainmentEnabled && entry is OpenChatEntry) {
       // A cold start may still be reading her saved sessions.
       await ref.read(companionSessionsProvider.notifier).ready;
       if (!mounted) return;
@@ -181,6 +183,7 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
         ref.read(activeHostProvider.notifier).select(host);
         ref.read(currentSessionProvider.notifier).select(sessionId);
       case OpenCompanionTaskEntry(:final taskId, :final taskRev):
+        if (!liteEntertainmentEnabled) return;
         await _untilResumed();
         if (mounted) {
           await Navigator.of(context, rootNavigator: true).push(
@@ -190,8 +193,10 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
           );
         }
       case CompanionAssistantEntry():
+        if (!liteEntertainmentEnabled) return;
         if (mounted) await openCompanionAssistant(context, ref, entry);
       case OpenCompanionEntry(:final room):
+        if (!liteEntertainmentEnabled) return;
         // Never _showChat: closing the room would end her turn, and she is no chat.
         if (room && mounted) await showCompanionRoom(context, ref);
     }

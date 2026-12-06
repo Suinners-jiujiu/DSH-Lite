@@ -22,6 +22,10 @@ final _packageName = RegExp(r'^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*
 /// one path segment (`/p/%40dsh-go%2Fmedia`).
 String marketPluginLink(String name) => '$shareHostOrigin/p/${Uri.encodeComponent(name)}';
 
+/// The Lite share sheet opens the market listing in the recipient's Lite app.
+String marketPluginAppLink(String name) =>
+    Uri.parse(marketPluginLink(name)).replace(scheme: appLinkScheme).toString();
+
 /// The package a plugin link names — https or `dshgo://`, on the share host,
 /// the name encoded or not (`/p/@dsh-go/media`); null for anything else.
 String? marketPluginLinkName(Uri uri) {

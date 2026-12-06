@@ -69,8 +69,8 @@ class ShareLink {
           queryParameters: {'p': code},
         );
 
-  /// The landing page link (for chats, QR codes, browsers).
-  String get webLink => isGist ? '$shareLandingUrl#gist=$gistId&c=$gistSum' : '$shareLandingUrl#p=$code';
+  /// An outbound Lite link opens the installed Lite handler directly.
+  String get webLink => appLink.toString();
 
   /// Reads an app link or a landing link; null for anything else.
   static ShareLink? parse(Uri uri) {

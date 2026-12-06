@@ -50,6 +50,25 @@ List<String> get weekdayNames => [
 
 String _two(int v) => v.toString().padLeft(2, '0');
 
+extension StoredScheduleTiming on ScheduleTask {
+  bool hasSameStoredTiming(ScheduleTask other) {
+    if (kind != other.kind) return false;
+    return switch (kind) {
+      'at' => scheduledAt != null && scheduledAt == other.scheduledAt,
+      'after' => afterSeconds == other.afterSeconds && scheduledAt != null && scheduledAt == other.scheduledAt,
+      'every' => everySeconds != null && everySeconds == other.everySeconds,
+      'daily' || 'weekly' =>
+        time != null &&
+            time == other.time &&
+            timeZone == other.timeZone &&
+            setEquals(weekdays.toSet(), other.weekdays.toSet()),
+      'cron' => expression != null && expression == other.expression && timeZone == other.timeZone,
+      'rrule' => record['rrule'] is String && record['rrule'] == other.record['rrule'],
+      _ => false,
+    };
+  }
+}
+
 @immutable
 class ScheduleDraft {
   const ScheduleDraft({
@@ -297,6 +316,34 @@ class ScheduleDraft {
   };
 
   String get _normalized => expression.trim().split(RegExp(r'\s+')).join(' ');
+
+  /// Check the concrete rule in a Host receipt without filling absent fields
+  /// with the defaults used when opening a new editor.
+  bool matchesCreatedTask(ScheduleTask task) {
+    final timing = toTiming();
+    if (timing == null || task.kind != timing.kind) return false;
+    final sameZone = sameScheduleZone(timeZone, task.timeZone);
+    final sameTime = task.time?.replaceFirst(RegExp(r'\.0{1,3}$'), '') == clock;
+    return switch (timing) {
+      AtTiming() =>
+        task.scheduledAt != null &&
+            zonedInstant(
+                  timeZone,
+                  date.year,
+                  date.month,
+                  date.day,
+                  hour,
+                  minute,
+                  second,
+                )?.isAtSameMomentAs(task.scheduledAt!) ==
+                true,
+      EveryTiming(:final seconds) => task.everySeconds == seconds,
+      DailyTiming() => sameZone && sameTime,
+      WeeklyTiming(:final weekdays) => sameZone && sameTime && _setEquals(weekdays.toSet(), task.weekdays.toSet()),
+      CronTiming(:final expression) =>
+        sameZone && task.expression?.trim().split(RegExp(r'\s+')).join(' ') == expression,
+    };
+  }
 
   /// [ruleText], plus the date of a one-shot: `仅一次 · 10月25日 09:00`.
   String describe({DateTime? now}) {

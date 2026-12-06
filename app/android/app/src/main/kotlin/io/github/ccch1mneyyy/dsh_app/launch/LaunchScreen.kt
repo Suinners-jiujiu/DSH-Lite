@@ -120,7 +120,7 @@ object LaunchScreen {
         systemIcon = LaunchThemes.showsIcon(applied, variant)
         val dpi = LaunchGeometry.iconDpi(sdk, metrics.densityDpi)
         val app = activity.applicationContext
-        val iconRes = mipmapOf(variant)
+        val iconRes = R.drawable.ic_dsh_lite
         icon = FutureTask { render(app, iconRes, dpi, iconPx) }.also { thread(name = "dsh-launch-icon", isDaemon = true) { it.run() } }
         val splashExit = sdk >= LaunchGeometry.SPLASH_SDK && listenForSplash(activity)
         info = mapOf(
@@ -135,13 +135,6 @@ object LaunchScreen {
         )
     }
 
-    /** The launcher icon's own resource for a 桌面图标 [variant] (LauncherIcons.mipmapOf). */
-    private fun mipmapOf(variant: String): Int = when (LauncherIcons.mipmapOf(variant)) {
-        "ic_launcher_night" -> R.mipmap.ic_launcher_night
-        "ic_launcher_frost" -> R.mipmap.ic_launcher_frost
-        "ic_launcher_ink" -> R.mipmap.ic_launcher_ink
-        else -> R.mipmap.ic_launcher
-    }
 
     /** The colour the launch window lays: a plain splash theme's, else the page's ([top] / bottom of 8–11's gradient). */
     private fun backgroundOf(context: Context, applied: String?, dark: Boolean, top: Boolean): Int = when (applied) {
@@ -316,7 +309,7 @@ object LaunchScreen {
                 val variant = runCatching { LauncherIconPlugin.current(context) }.getOrDefault(LauncherIcons.MIST)
                 val dark = LaunchThemeSync.dark(context)
                 val next = if (sdk >= 33) LaunchThemes.next(LaunchThemeSync.custom(context), dark) { variant } else null
-                val res = mipmapOf(variant)
+                val res = R.drawable.ic_dsh_lite
                 mapOf(
                     "active" to true,
                     "sdk" to sdk,

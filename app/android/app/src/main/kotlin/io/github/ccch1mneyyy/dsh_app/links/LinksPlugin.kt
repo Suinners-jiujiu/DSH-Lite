@@ -170,7 +170,7 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     companion object {
         const val CHANNEL = "dsh/links"
-        const val SCHEME = "dshgo"
+        const val SCHEME = "dshlite"
         private const val EXTRA_TAKEN = "io.github.ccch1mneyyy.dsh_app.links.TAKEN"
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024
 

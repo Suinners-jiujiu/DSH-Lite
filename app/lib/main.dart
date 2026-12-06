@@ -18,6 +18,7 @@ import 'ui/fx/metal/metal_shader.dart';
 import 'ui/fx/waves/distortion_wave.dart';
 import 'ui/settings/font_licenses.dart';
 import 'ui/tavern/tavern_home_page.dart';
+import 'lite_features.dart';
 import 'ui/theme/theme.dart';
 
 Future<void> main() => runWithFrameProbe(_startApp);
@@ -35,10 +36,12 @@ Future<void> _startApp() async {
   registerThirdPartyLicenses();
   registerFontLicenses();
   // dshgo://open/tavern: the page lives in ui/, which links/ does not import.
-  registerPageLink(tavernPageLink, () => const TavernHomePage());
+  if (liteEntertainmentEnabled) registerPageLink(tavernPageLink, () => const TavernHomePage());
   // The effects' shaders load now, so the first wave or metal word is not a plain fallback.
-  unawaited(DistortionWave.precache());
-  unawaited(MetalShader.load());
+  if (liteEntertainmentEnabled) {
+    unawaited(DistortionWave.precache());
+    unawaited(MetalShader.load());
+  }
   // Edge-to-edge with transparent system bars; pages refine the icon brightness
   // through AnnotatedRegion(dshSystemOverlay(...)).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

@@ -55,6 +55,7 @@ class FakeWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
+    _started = false;
     calls.add('loadRequest');
     loads.add(params.uri);
   }
@@ -111,10 +112,18 @@ class FakeWebViewController extends PlatformWebViewController {
   Future<String?> currentUrl() async => loads.isEmpty ? null : loads.last.toString();
 
   /// A load of the last requested page started.
-  void start() => delegate!.onPageStarted?.call(loads.last.toString());
+  void start() {
+    _started = true;
+    delegate!.onPageStarted?.call(loads.last.toString());
+  }
+
+  bool _started = false;
 
   /// The page finished loading.
-  void finish() => delegate!.onPageFinished?.call(loads.last.toString());
+  void finish() {
+    if (!_started) start();
+    delegate!.onPageFinished?.call(loads.last.toString());
+  }
 
   /// The page failed to load.
   void fail() => delegate!.onWebResourceError?.call(

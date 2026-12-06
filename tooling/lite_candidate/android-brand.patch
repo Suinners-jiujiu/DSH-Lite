@@ -1,0 +1,663 @@
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/LiveActivity.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/LiveActivity.kt
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/LiveActivity.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/LiveActivity.kt
+@@ -342,7 +342,7 @@
+             )
+             builder.addAction(Notification.Action.Builder(null, AppStrings.get(ctx, R.string.service_stop_phone), stop).build())
+         }
+-        val icon = picture?.let(Icon::createWithBitmap) ?: Icon.createWithResource(ctx, R.mipmap.ic_launcher)
++        val icon = picture?.let(Icon::createWithBitmap) ?: Icon.createWithResource(ctx, R.drawable.ic_dsh_lite)
+         XiaomiFocus.apply(ctx, builder, c, icon)
+         nm.notify(ID, builder.build())
+     }
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetSprites.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetSprites.kt
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetSprites.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetSprites.kt
+@@ -221,10 +221,7 @@
+     }
+
+     private fun sourceFor(id: String): ((String) -> InputStream?)? {
+-        val bundled: (String) -> InputStream? = { name ->
+-            try { context.assets.open(assetPath("assets/pets/$id/$name")) } catch (_: Exception) { null }
+-        }
+-        if (bundled("pack.json")?.also { it.close() } != null) return bundled
++        if (!id.startsWith("user-") || !Regex("[a-zA-Z0-9_-]+").matches(id)) return null
+         val dir = File(context.filesDir, "pets/$id")
+         if (File(dir, "pack.json").isFile) {
+             return { name -> File(dir, name).takeIf { it.isFile && it.parentFile == dir }?.inputStream() }
+diff --git a/app/android/app/src/main/res/drawable/ic_lite_notification.xml b/app/android/app/src/main/res/drawable/ic_lite_notification.xml
+new file mode 100644
+--- /dev/null
++++ b/app/android/app/src/main/res/drawable/ic_lite_notification.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="100" android:viewportHeight="100">
++    <path android:fillColor="#FFFFFF" android:pathData="M9.4,18.8 C5.2,27 7,39.8 16.2,46.9 C24.5,55.5 37.8,54.3 42.6,61.5 C45.2,65 45.4,69.2 43.5,73.7 L57.5,77.6 C53.8,70.5 53.7,65.7 56.6,61.5 C61.4,54.2 73.7,54.9 83.2,46.1 C92.2,37.5 94.2,26.8 90.7,18.8 C87,27.8 80.5,29.1 69.7,31.3 C59.4,33.4 53,37.6 50,44 C46.8,37.5 40.3,33.2 30.1,31.3 C18.7,29 12.8,27.2 9.4,18.8 Z" />
++    <path android:fillColor="#FFFFFF" android:pathData="M20.5,82.9 C27.3,72.9 37.7,71.4 48.8,76.1 C60.6,81.1 69.5,80.7 78.1,75.2 C71.5,84.8 60.2,86.7 47.4,82 C37,78.1 29.2,77.1 20.5,82.9 Z" />
++</vector>
+diff --git a/app/android/app/src/main/res/values/lite_candidate_icon_aliases.xml b/app/android/app/src/main/res/values/lite_candidate_icon_aliases.xml
+new file mode 100644
+--- /dev/null
++++ b/app/android/app/src/main/res/values/lite_candidate_icon_aliases.xml
+@@ -0,0 +1,23 @@
++<resources>
++    <item type="drawable" name="companion_widget_happy">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="companion_widget_idle">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="companion_widget_sleeping">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_launcher_background">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_launcher_frost_background">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_launcher_ink_background">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_launcher_monochrome">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_launcher_night_background">@drawable/ic_dsh_lite</item>
++    <item type="drawable" name="ic_stat_dsh">@drawable/ic_lite_notification</item>
++    <item type="mipmap" name="ic_launcher">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_foreground">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_frost">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_frost_foreground">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_frost_round">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_ink">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_ink_foreground">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_ink_round">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_night">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_night_foreground">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_night_round">@mipmap/ic_dsh_lite</item>
++    <item type="mipmap" name="ic_launcher_round">@mipmap/ic_dsh_lite</item>
++</resources>
+diff --git a/app/lib/l10n/app_en.arb b/app/lib/l10n/app_en.arb
+--- a/app/lib/l10n/app_en.arb
++++ b/app/lib/l10n/app_en.arb
+@@ -6232,7 +6232,7 @@
+   "shellHideTokenCount": "Token count",
+   "shellHideReasoning": "Thinking",
+   "shellHideActivityStrip": "Activity strip",
+-  "shellHideWhaleTail": "Whale tail",
++  "shellHideWhaleTail": "Activity indicator",
+   "shellHideTodoPill": "To-do bar",
+   "shellHideGoalBar": "Goal bar",
+   "shellToday": "Today",
+diff --git a/app/lib/l10n/app_zh.arb b/app/lib/l10n/app_zh.arb
+--- a/app/lib/l10n/app_zh.arb
++++ b/app/lib/l10n/app_zh.arb
+@@ -12170,7 +12170,7 @@
+   "shellHideTokenCount": "token 数",
+   "shellHideReasoning": "思考过程",
+   "shellHideActivityStrip": "活动条",
+-  "shellHideWhaleTail": "鲸尾",
++  "shellHideWhaleTail": "生成状态指示",
+   "shellHideTodoPill": "待办条",
+   "shellHideGoalBar": "目标条",
+   "shellToday": "今天",
+diff --git a/app/lib/l10n/gen/app_localizations.dart b/app/lib/l10n/gen/app_localizations.dart
+--- a/app/lib/l10n/gen/app_localizations.dart
++++ b/app/lib/l10n/gen/app_localizations.dart
+@@ -37509,7 +37509,7 @@
+   /// No description provided for @shellHideWhaleTail.
+   ///
+   /// In zh, this message translates to:
+-  /// **'鲸尾'**
++  /// **'生成状态指示'**
+   String get shellHideWhaleTail;
+
+   /// No description provided for @shellHideTodoPill.
+diff --git a/app/lib/l10n/gen/app_localizations_en.dart b/app/lib/l10n/gen/app_localizations_en.dart
+--- a/app/lib/l10n/gen/app_localizations_en.dart
++++ b/app/lib/l10n/gen/app_localizations_en.dart
+@@ -21559,7 +21559,7 @@
+   String get shellHideActivityStrip => 'Activity strip';
+
+   @override
+-  String get shellHideWhaleTail => 'Whale tail';
++  String get shellHideWhaleTail => 'Activity indicator';
+
+   @override
+   String get shellHideTodoPill => 'To-do bar';
+diff --git a/app/lib/l10n/gen/app_localizations_zh.dart b/app/lib/l10n/gen/app_localizations_zh.dart
+--- a/app/lib/l10n/gen/app_localizations_zh.dart
++++ b/app/lib/l10n/gen/app_localizations_zh.dart
+@@ -20404,7 +20404,7 @@
+   String get shellHideActivityStrip => '活动条';
+
+   @override
+-  String get shellHideWhaleTail => '鲸尾';
++  String get shellHideWhaleTail => '生成状态指示';
+
+   @override
+   String get shellHideTodoPill => '待办条';
+diff --git a/app/lib/l10n/parts/shell_en.arb b/app/lib/l10n/parts/shell_en.arb
+--- a/app/lib/l10n/parts/shell_en.arb
++++ b/app/lib/l10n/parts/shell_en.arb
+@@ -148,7 +148,7 @@
+   "shellHideTokenCount": "Token count",
+   "shellHideReasoning": "Thinking",
+   "shellHideActivityStrip": "Activity strip",
+-  "shellHideWhaleTail": "Whale tail",
++  "shellHideWhaleTail": "Activity indicator",
+   "shellHideTodoPill": "To-do bar",
+   "shellHideGoalBar": "Goal bar",
+   "shellToday": "Today",
+diff --git a/app/lib/l10n/parts/shell_zh.arb b/app/lib/l10n/parts/shell_zh.arb
+--- a/app/lib/l10n/parts/shell_zh.arb
++++ b/app/lib/l10n/parts/shell_zh.arb
+@@ -318,7 +318,7 @@
+   "shellHideTokenCount": "token 数",
+   "shellHideReasoning": "思考过程",
+   "shellHideActivityStrip": "活动条",
+-  "shellHideWhaleTail": "鲸尾",
++  "shellHideWhaleTail": "生成状态指示",
+   "shellHideTodoPill": "待办条",
+   "shellHideGoalBar": "目标条",
+   "shellToday": "今天",
+diff --git a/app/lib/pets/pet_prefs.dart b/app/lib/pets/pet_prefs.dart
+--- a/app/lib/pets/pet_prefs.dart
++++ b/app/lib/pets/pet_prefs.dart
+@@ -13,10 +13,10 @@
+ import 'pet_state.dart';
+
+ /// The pets that ship with the app, in picker order.
+-const builtInPets = ['deepy-whale', 'whale-girl', 'pink-fish'];
++const builtInPets = <String>[];
+
+ /// The default pet.
+-const defaultPetId = 'deepy-whale';
++const defaultPetId = noPetId;
+
+ /// Explicit choice for the existing Android overlay. Pixel remains the default.
+ enum PetOverlayRenderer {
+diff --git a/app/lib/pets/pet_signals.dart b/app/lib/pets/pet_signals.dart
+--- a/app/lib/pets/pet_signals.dart
++++ b/app/lib/pets/pet_signals.dart
+@@ -39,8 +39,10 @@
+ /// One pack, loaded once per id: a brought one from its folder, a built-in
+ /// one from the assets.
+ final petPackProvider = FutureProvider.family<PetPack, String>(
+-  (ref, id) =>
+-      isUserPet(id) ? ref.watch(petLibraryProvider).load(id) : PetPack.load(id, ref.watch(petAssetBundleProvider)),
++  (ref, id) {
++    if (isUserPet(id)) return ref.watch(petLibraryProvider).load(id);
++    throw UnsupportedError('This Android Lite candidate has no bundled pets.');
++  },
+ );
+
+ /// The brought pets, oldest first, for the picker.
+diff --git a/app/lib/ui/chat/empty_state.dart b/app/lib/ui/chat/empty_state.dart
+--- a/app/lib/ui/chat/empty_state.dart
++++ b/app/lib/ui/chat/empty_state.dart
+@@ -13,7 +13,7 @@
+ import '../theme/app_icons.dart';
+ import '../theme/theme.dart';
+ import 'empty_actions.dart';
+-import 'widgets/whale_tail.dart';
++import '../shell/brand_mark.dart';
+
+ /// 一条建议:一枚带色底的线性小图标 + 标题 + 一行说明,点了把 [prompt] 填进输入条。
+ class ChatSuggestion {
+@@ -425,7 +425,7 @@
+       ),
+       child: Padding(
+         padding: EdgeInsets.all((compact ? 8 : 10) * scale),
+-        child: WhaleTail(still: true, height: (compact ? 20 : 26) * scale, color: scheme.primary),
++        child: BrandMark(size: (compact ? 20 : 26) * scale, color: scheme.primary),
+       ),
+     );
+     final glyph = emptySpec.heroGlyph;
+@@ -433,13 +433,9 @@
+     TextStyle glyphStyle(double size, Color color) =>
+         theme.textTheme.displaySmall!.copyWith(fontSize: size * scale, height: 1.1, color: color);
+     return switch (emptySpec.heroStyle) {
+-      ThemeHeroStyle.whale => WhaleTail(
+-        still: true,
+-        height: (compact ? 30 : 40) * scale,
+-        // Under a pack the tail takes the pack's colour; lifted on dark, where 0.4 sinks into the page.
+-        color: themeStyle.pack == null
+-            ? whaleColorFor(theme.brightness).withValues(alpha: 0.4)
+-            : scheme.primary.withValues(alpha: theme.brightness == Brightness.dark ? 0.6 : 0.45),
++      ThemeHeroStyle.whale => BrandMark(
++        size: (compact ? 30 : 40) * scale,
++        color: scheme.primary,
+       ),
+       ThemeHeroStyle.glyph when glyph != null => Text(glyph, style: glyphStyle(compact ? 32 : 40, scheme.primary)),
+       ThemeHeroStyle.seal when glyph != null => Transform.rotate(
+diff --git a/app/lib/ui/chat/widgets/activity_strip.dart b/app/lib/ui/chat/widgets/activity_strip.dart
+--- a/app/lib/ui/chat/widgets/activity_strip.dart
++++ b/app/lib/ui/chat/widgets/activity_strip.dart
+@@ -17,7 +17,7 @@
+ import '../activity_copy.dart';
+ import '../run_info.dart';
+ import 'live_clock.dart';
+-import 'whale_tail.dart';
++import 'lite_activity_mark.dart';
+
+ /// 生成中,输入条正上方的一颗玻璃胶囊:鲸尾(游速 = 出字速度)+ 此刻在做
+ /// 什么 + 一句自述或趣味文案 + 本轮用时,有待办时右端是进度。点一下看本轮
+@@ -207,7 +207,7 @@
+     final theme = Theme.of(context);
+     final dsh = DshColors.of(context);
+     final a = widget.activity;
+-    final whale = widget.whaleColor ?? (a.waiting ? dsh.warning : whaleColorFor(theme.brightness));
++    final whale = widget.whaleColor ?? (a.waiting ? dsh.warning : theme.colorScheme.primary);
+
+     return Semantics(
+       button: widget.onTap != null,
+@@ -247,7 +247,7 @@
+                             children: [
+                               // 自己一层:鲸尾每帧在动,不连累玻璃里的其余内容重绘。
+                               RepaintBoundary(
+-                                child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
++                                child: LiteActivityMark(level: a.waiting ? 0 : widget.speedLevel, color: whale),
+                               ),
+                               const SizedBox(width: 6),
+                             ],
+diff --git a/app/lib/ui/chat/widgets/lite_activity_mark.dart b/app/lib/ui/chat/widgets/lite_activity_mark.dart
+new file mode 100644
+--- /dev/null
++++ b/app/lib/ui/chat/widgets/lite_activity_mark.dart
+@@ -0,0 +1,38 @@
++import 'package:flutter/material.dart';
++
++import '../../theme/theme.dart';
++
++/// Four bars track output speed. A paused turn shows a fixed pause mark.
++class LiteActivityMark extends StatelessWidget {
++  const LiteActivityMark({super.key, required this.level, required this.color});
++
++  final int level;
++  final Color color;
++
++  @override
++  Widget build(BuildContext context) {
++    final active = level.clamp(0, 4);
++    return SizedBox(
++      width: 25,
++      height: 20,
++      child: active == 0
++          ? Icon(Icons.pause_rounded, size: 18, color: color)
++          : Row(
++              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
++              crossAxisAlignment: CrossAxisAlignment.center,
++              children: [
++                for (var index = 0; index < 4; index++)
++                  AnimatedContainer(
++                    duration: AppMotion.of(context, AppMotion.quick),
++                    width: 4,
++                    height: 5.0 + 3 * index,
++                    decoration: BoxDecoration(
++                      color: index < active ? color : color.withValues(alpha: 0.22),
++                      borderRadius: BorderRadius.circular(2),
++                    ),
++                  ),
++              ],
++            ),
++    );
++  }
++}
+diff --git a/app/lib/ui/launch/launch_overlay.dart b/app/lib/ui/launch/launch_overlay.dart
+--- a/app/lib/ui/launch/launch_overlay.dart
++++ b/app/lib/ui/launch/launch_overlay.dart
+@@ -18,12 +18,11 @@
+ import '../../launch/launch_media.dart';
+ import '../../launch/launch_motion.dart';
+ import '../../launch/launch_state.dart';
+-import '../../launch/whale_motion.dart';
+ import '../../runtime/runtime_bridge.dart';
+ import '../../runtime/runtime_state.dart';
+ import '../../state/app_info.dart';
+ import '../theme/theme.dart';
+-import 'whale_painter.dart';
++import '../shell/brand_mark.dart';
+
+ /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
+ /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
+@@ -152,14 +151,13 @@
+ }
+
+ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
+-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
++  late final AnimationController _play = AnimationController(vsync: this, duration: LaunchMotion.customIn);
+   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
+   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
+   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
+   late final Animation<double> _customShown = CurvedAnimation(parent: _custom, curve: AppMotion.std);
+   bool _mediaPlaying = false;
+   bool _hushed = false;
+-  WhaleScene? _whale;
+
+   LaunchController get _c => widget.controller;
+
+@@ -191,7 +189,6 @@
+     _play.dispose();
+     _custom.dispose();
+     _leave.dispose();
+-    _whale?.dispose();
+     super.dispose();
+   }
+
+@@ -286,16 +283,6 @@
+     final leaving = _c.phase == LaunchPhase.leaving;
+     final cover = _c.phase == LaunchPhase.cover;
+     final custom = _c.custom;
+-    // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
+-    // under the user's own picture: the system's icon, still.
+-    final whale = !cover && !_c.showsCustom && !reduced;
+-    final scene = whale
+-        ? (_whale ??= WhaleScene(
+-            dark: snapshot.dark,
+-            icon: _c.systemIcon ? snapshot.icon : null,
+-            text: Theme.of(context).textTheme.bodyMedium,
+-          ))
+-        : null;
+     return AnnotatedRegion<SystemUiOverlayStyle>(
+       value: dshSystemOverlay(snapshot.dark ? Brightness.dark : Brightness.light),
+       child: IgnorePointer(
+@@ -318,27 +305,19 @@
+                     fit: StackFit.expand,
+                     children: [
+                       LaunchBackground(snapshot: snapshot),
+-                      if (scene != null)
+-                        RepaintBoundary(
+-                          child: CustomPaint(
+-                            key: LaunchOverlay.whaleKey,
+-                            painter: WhalePainter(scene: scene, cover: square, progress: _play),
+-                          ),
+-                        )
+-                      else
+-                        LaunchMark(
+-                          snapshot: snapshot,
+-                          icon: square,
+-                          // The system's picture had the icon: it is there from the start. Else
+-                          // nothing at first (the page alone, like the system's); with 减少动画 it is
+-                          // simply there once the launch screen takes over. A custom picture takes
+-                          // its place instead.
+-                          iconOpacity: _c.systemIcon
+-                              ? 1
+-                              : cover || _c.showsCustom
+-                              ? 0
+-                              : 1,
+-                        ),
++                      LaunchMark(
++                        snapshot: snapshot,
++                        icon: square,
++                        // The system's picture had the icon: it is there from the start. Else
++                        // nothing at first (the page alone, like the system's); with 减少动画 it is
++                        // simply there once the launch screen takes over. A custom picture takes
++                        // its place instead.
++                        iconOpacity: _c.systemIcon
++                            ? 1
++                            : cover || _c.showsCustom
++                            ? 0
++                            : 1,
++                      ),
+                       if (custom != null && _c.media != null)
+                         FadeTransition(
+                           opacity: _customShown,
+@@ -401,7 +380,9 @@
+           rect: icon,
+           child: Opacity(
+             opacity: iconOpacity,
+-            child: CustomPaint(key: iconKey, painter: image == null || iconOpacity == 0 ? null : _IconPainter(image)),
++            child: image == null
++                ? BrandMark(key: iconKey, size: icon.width, tile: true)
++                : CustomPaint(key: iconKey, painter: _IconPainter(image)),
+           ),
+         ),
+       ],
+diff --git a/app/lib/ui/settings/appearance/app_icon_picker.dart b/app/lib/ui/settings/appearance/app_icon_picker.dart
+--- a/app/lib/ui/settings/appearance/app_icon_picker.dart
++++ b/app/lib/ui/settings/appearance/app_icon_picker.dart
+@@ -3,7 +3,6 @@
+
+ import 'dart:async';
+ import 'dart:math' as math;
+-import 'dart:ui' as ui;
+
+ import 'package:flutter/material.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -12,7 +11,7 @@
+ import '../../../state/android_features.dart';
+ import '../../../state/app_icon_state.dart';
+ import '../../common/pressable.dart';
+-import '../../shell/brand_glyph.g.dart';
++import '../../shell/brand_mark.dart';
+ import '../../theme/theme.dart';
+ import '../../common/brief_notice.dart';
+
+@@ -238,63 +237,7 @@
+   final List<double>? mask;
+
+   @override
+-  Widget build(BuildContext context) => CustomPaint(
+-    size: Size.square(size),
+-    painter: _IconPainter(icon, mask, Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
+-  );
+-}
+-
+-class _IconPainter extends CustomPainter {
+-  const _IconPainter(this.icon, this.mask, this.edge);
+-
+-  final AppIcon icon;
+-  final List<double>? mask;
+-  final Color edge;
+-
+-  @override
+-  void paint(Canvas canvas, Size size) {
+-    final art = AppIconArt.of(icon);
+-    final clip = launcherMaskPath(mask, size.width);
+-    canvas
+-      ..save()
+-      ..clipPath(clip)
+-      ..save()
+-      // The visible 72 of the 108 grid, as on the launcher.
+-      ..scale(size.width / 72)
+-      ..translate(-18, -18)
+-      ..drawRect(
+-        const Rect.fromLTWH(0, 0, 108, 108),
+-        Paint()..shader = ui.Gradient.linear(AppIconArt.start, AppIconArt.end, [art.from, art.to]),
+-      );
+-    switch (art.glyph) {
+-      case AppIconGlyph.mono:
+-        final paint = Paint()..color = art.mono!;
+-        canvas
+-          ..drawPath(BrandGlyph.body, paint)
+-          ..drawPath(BrandGlyph.bubble, paint);
+-      case AppIconGlyph.glassDark || AppIconGlyph.glassLight:
+-        final dark = art.glyph == AppIconGlyph.glassDark;
+-        canvas
+-          ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
+-          ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
+-          ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
+-          ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
+-    }
+-    canvas
+-      ..restore()
+-      // Half of it falls outside the clip: a 1 px line just inside the edge.
+-      ..drawPath(
+-        clip,
+-        Paint()
+-          ..style = PaintingStyle.stroke
+-          ..strokeWidth = 2
+-          ..color = edge,
+-      )
+-      ..restore();
+-  }
+-
+-  @override
+-  bool shouldRepaint(_IconPainter old) => old.icon != icon || old.mask != mask || old.edge != edge;
++  Widget build(BuildContext context) => BrandMark(size: size, tile: true);
+ }
+
+ /// The launcher's icon shape at [side] × [side]: [mask] (a closed outline in
+diff --git a/app/lib/ui/settings/appearance/launch_screen_section.dart b/app/lib/ui/settings/appearance/launch_screen_section.dart
+--- a/app/lib/ui/settings/appearance/launch_screen_section.dart
++++ b/app/lib/ui/settings/appearance/launch_screen_section.dart
+@@ -32,7 +32,7 @@
+ import '../../launch/launch_editor_page.dart';
+ import '../../launch/launch_overlay.dart';
+ import '../../launch/launch_preview_page.dart';
+-import '../../launch/whale_painter.dart';
++import '../../shell/brand_mark.dart';
+ import '../../theme/app_icons.dart';
+ import '../../theme/theme.dart';
+ import '../settings_widgets.dart';
+@@ -351,46 +351,16 @@
+
+ /// The default launch screen at rest (the whale's last frame: the mark above the wordmark), in
+ /// the system's mode (the launch window follows the system, not the app's own setting).
+-class _DefaultMini extends StatefulWidget {
++class _DefaultMini extends StatelessWidget {
+   const _DefaultMini();
+
+   @override
+-  State<_DefaultMini> createState() => _DefaultMiniState();
+-}
+-
+-class _DefaultMiniState extends State<_DefaultMini> {
+-  WhaleScene? _scene;
+-
+-  @override
+-  void dispose() {
+-    _scene?.dispose();
+-    super.dispose();
+-  }
+-
+-  @override
+   Widget build(BuildContext context) {
+     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+-    if (_scene?.dark != dark) {
+-      _scene?.dispose();
+-      _scene = WhaleScene(dark: dark, text: Theme.of(context).textTheme.bodyMedium);
+-    }
+     return _Screen(
+       child: ColoredBox(
+         color: dark ? LaunchColors.nightTop : LaunchColors.mistTop,
+-        child: LayoutBuilder(
+-          builder: (context, constraints) => CustomPaint(
+-            size: constraints.biggest,
+-            painter: WhalePainter(
+-              scene: _scene!,
+-              cover: Rect.fromCenter(
+-                center: constraints.biggest.center(Offset.zero),
+-                width: LaunchMotion.iconSize,
+-                height: LaunchMotion.iconSize,
+-              ),
+-              progress: const AlwaysStoppedAnimation(1),
+-            ),
+-          ),
+-        ),
++        child: const Center(child: BrandMark(size: LaunchMotion.iconSize, tile: true)),
+       ),
+     );
+   }
+diff --git a/app/pubspec.yaml b/app/pubspec.yaml
+--- a/app/pubspec.yaml
++++ b/app/pubspec.yaml
+@@ -170,9 +170,7 @@
+     - assets/web/
+     # Whale-tail activity sprites (lib/ui/chat/widgets/whale_tail.dart),
+     # generated by tool/make_whale_sprites.py.
+-    - assets/whale/
+     # The tavern's own sample card (林晚), offered on its empty home.
+-    - assets/tavern/
+     # Engine-side subscription sign-in, copied by runtime/AppAuthGuest.kt.
+     - assets/engine/auth/
+     - assets/engine/auth/siwc/
+@@ -182,11 +180,7 @@
+     # Glass-gradient feature tiles (lib/ui/common/feature_tile.dart), 288px WebP.
+     # The vector styles' SVG masters in assets/tiles/ are not bundled.
+     - assets/tiles/glassy/
+-    - assets/pets/deepy-whale/
+-    - assets/pets/whale-girl/
+-    - assets/pets/pink-fish/
+     # The star prompt's whale girl (lib/ui/star/star_prompt_dialog.dart), 576px WebP.
+-    - assets/star/
+     - assets/islands/
+     # 声音与触感 (lib/feel/feel.dart), made by tool/make_feel_sounds.py.
+     - assets/sounds/
+diff --git a/app/test/shell/lite_candidate_brand_test.dart b/app/test/shell/lite_candidate_brand_test.dart
+new file mode 100644
+--- /dev/null
++++ b/app/test/shell/lite_candidate_brand_test.dart
+@@ -0,0 +1,71 @@
++import 'package:dsh_app/pets/pet_prefs.dart';
++import 'package:dsh_app/pets/pet_state.dart';
++import 'package:dsh_app/ui/chat/empty_state.dart';
++import 'package:dsh_app/ui/chat/run_info.dart';
++import 'package:dsh_app/ui/chat/widgets/activity_strip.dart';
++import 'package:dsh_app/ui/chat/widgets/lite_activity_mark.dart';
++import 'package:dsh_app/ui/shell/brand_mark.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++import '../chat/support/harness.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  for (final saved in [null, 'deepy-whale', 'whale-girl', 'pink-fish', 'user-test-pet']) {
++    test('candidate restores saved pet choice $saved', () async {
++      SharedPreferences.setMockInitialValues({PetPrefsController.keys.pack: ?saved});
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      container.listen(petPrefsProvider, (_, _) {});
++      await pumpEventQueue();
++      final prefs = container.read(petPrefsProvider);
++      expect(prefs.loaded, isTrue);
++      expect(builtInPets, isEmpty);
++      expect(prefs.packId, saved == 'user-test-pet' ? saved : noPetId);
++      expect((await SharedPreferences.getInstance()).getString(PetPrefsController.keys.pack), saved);
++    });
++  }
++
++  testWidgets('the chat empty state uses the Lite mark and retains its workspace action', (tester) async {
++    usePhoneView(tester);
++    var opened = false;
++    await tester.pumpWidget(testApp(Scaffold(body: ChatEmptyState(
++      connected: true, onSuggestion: (_) {}, workspace: 'project', onWorkspace: () => opened = true,
++      tips: const [],
++    ))));
++    await pumpFrames(tester, 8);
++    expect(find.byType(BrandMark), findsOneWidget);
++    await tester.tap(find.textContaining('project'));
++    expect(opened, isTrue);
++  });
++
++  testWidgets('waiting activity keeps its tap action and shows pause', (tester) async {
++    var tapped = false;
++    await tester.pumpWidget(testApp(Scaffold(body: ActivityStrip(
++      activity: const RunActivity(kind: ActivityKind.approval, title: 'Review', detail: 'file'),
++      speedLevel: 4, onTap: () => tapped = true,
++    ))));
++    await tester.pump();
++    expect(tester.widget<LiteActivityMark>(find.byType(LiteActivityMark)).level, 0);
++    await tester.tap(find.byType(LiteActivityMark));
++    expect(tapped, isTrue);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('speed levels remain distinct with reduced motion and waiting is static', (tester) async {
++    for (var level = 0; level <= 4; level++) {
++      await tester.pumpWidget(MaterialApp(home: MediaQuery(
++        data: const MediaQueryData(disableAnimations: true),
++        child: LiteActivityMark(level: level, color: Colors.teal),
++      )));
++      final bars = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer));
++      expect(find.byIcon(Icons.pause_rounded), level == 0 ? findsOneWidget : findsNothing);
++      expect(bars.where((bar) => (bar.decoration as BoxDecoration).color == Colors.teal), hasLength(level));
++      expect(bars.every((bar) => bar.duration == Duration.zero), isTrue);
++    }
++  });
++}
+diff --git a/app/android/app/src/main/res/mipmap-anydpi/ic_dsh_lite.xml b/app/android/app/src/main/res/mipmap-anydpi/ic_dsh_lite.xml
+new file mode 100644
+--- /dev/null
++++ b/app/android/app/src/main/res/mipmap-anydpi/ic_dsh_lite.xml
+@@ -0,0 +1,8 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="48dp" android:height="48dp"
++    android:viewportWidth="100" android:viewportHeight="100">
++    <path android:fillColor="#FFFFFF" android:pathData="M25,0 H75 Q100,0 100,25 V75 Q100,100 75,100 H25 Q0,100 0,75 V25 Q0,0 25,0 Z" />
++    <path android:fillColor="#145BC6" android:pathData="M9.4,18.8 C5.2,27 7,39.8 16.2,46.9 C24.5,55.5 37.8,54.3 42.6,61.5 C45.2,65 45.4,69.2 43.5,73.7 L57.5,77.6 C53.8,70.5 53.7,65.7 56.6,61.5 C61.4,54.2 73.7,54.9 83.2,46.1 C92.2,37.5 94.2,26.8 90.7,18.8 C87,27.8 80.5,29.1 69.7,31.3 C59.4,33.4 53,37.6 50,44 C46.8,37.5 40.3,33.2 30.1,31.3 C18.7,29 12.8,27.2 9.4,18.8 Z" />
++    <path android:fillColor="#86C8FF" android:pathData="M51.4,57.3 C54.1,47.1 61.6,40.3 72.1,37.4 C80.8,35 85.6,32.9 89.7,27.8 C85.6,38.4 80.2,44.5 71.3,47.6 C63.1,50.3 56.5,51.1 51.4,57.3 Z" />
++    <path android:fillColor="#145BC6" android:pathData="M20.5,82.9 C27.3,72.9 37.7,71.4 48.8,76.1 C60.6,81.1 69.5,80.7 78.1,75.2 C71.5,84.8 60.2,86.7 47.4,82 C37,78.1 29.2,77.1 20.5,82.9 Z" />
++</vector>

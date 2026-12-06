@@ -1,0 +1,145 @@
+diff --git a/app/lib/ui/engine/engine_screen.dart b/app/lib/ui/engine/engine_screen.dart
+--- a/app/lib/ui/engine/engine_screen.dart
++++ b/app/lib/ui/engine/engine_screen.dart
+@@ -91,6 +91,7 @@
+     final logHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(260.0, 520.0);
+     final failureCard = EngineFailureCard.visibleFor(status);
+     final error = status.phase == RuntimePhase.error;
++    final fullDetail = error || isLocalStartupFailure(status);
+     // Nothing on this phone yet: no log to show, nothing to reset.
+     final missing = status.runtimeMissing;
+
+@@ -106,16 +107,22 @@
+       hero: PageHero(
+         leading: EngineRing(tone: view.tone),
+         title: l10n.phoneEngineLocal,
+-        subtitle: AnimatedSwitcher(
+-          duration: AppMotion.of(context, AppMotion.standard),
+-          layoutBuilder: (current, previous) =>
+-              Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+-          child: Text(
+-            engineDetail(status),
+-            key: ValueKey(engineDetail(status)),
+-            maxLines: 1,
+-            overflow: TextOverflow.ellipsis,
+-            style: error ? TextStyle(color: colors.danger) : null,
++        // PageHero normally limits its subtitle to one line. Give the diagnostic
++        // its own paragraph so the full sanitized reason can take the height it needs.
++        subtitle: DefaultTextStyle(
++          style: Theme.of(context).textTheme.bodyMedium!.copyWith(
++            color: error ? colors.danger : colors.textTertiary,
++          ),
++          child: AnimatedSwitcher(
++            duration: AppMotion.of(context, AppMotion.standard),
++            layoutBuilder: (current, previous) =>
++                Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
++            child: Text(
++              engineDetail(status),
++              key: ValueKey(engineDetail(status)),
++              maxLines: fullDetail ? null : 1,
++              overflow: fullDetail ? TextOverflow.clip : TextOverflow.ellipsis,
++            ),
+           ),
+         ),
+         // Leading letters keep the figures whole (a bare number would be read
+@@ -219,7 +226,7 @@
+   }
+ }
+
+-/// 「启动 · 停止 · 重启」: three equal-width capsules. Starting is the one
++/// 「启动 · 停止 · 重启」: capsules that wrap when their full labels need another line. Starting is the one
+ /// primary action when the engine is down; while it runs all three are quiet.
+ class EngineActions extends ConsumerWidget {
+   const EngineActions({super.key, required this.phase});
+@@ -227,7 +234,7 @@
+   final RuntimePhase phase;
+
+   /// Capsule height.
+-  static const height = 44.0;
++  static const height = 48.0;
+   static const gap = 10.0;
+
+   Future<void> _confirmStop(BuildContext context, WidgetRef ref) async {
+@@ -273,33 +280,27 @@
+     }
+     final running = phase == RuntimePhase.running;
+     final down = phase == RuntimePhase.installed || phase == RuntimePhase.error;
+-    return Row(
++    return Wrap(
++      spacing: gap,
++      runSpacing: gap,
+       children: [
+-        Expanded(
+-          child: _Capsule(
+-            icon: AppIcons.play,
+-            label: phase == RuntimePhase.error ? l10n.phoneEngineStartAgain : l10n.phoneEngineStart,
+-            busy: phase == RuntimePhase.starting || phase == RuntimePhase.installing,
+-            primary: down,
+-            onTap: down ? () => unawaited(EngineControl.restart(container)) : null,
+-          ),
+-        ),
+-        const SizedBox(width: gap),
+-        Expanded(
+-          child: _Capsule(
+-            icon: AppIcons.stop,
+-            label: l10n.commonStop,
+-            busy: phase == RuntimePhase.stopping,
+-            onTap: running ? () => _confirmStop(context, ref) : null,
+-          ),
+-        ),
+-        const SizedBox(width: gap),
+-        Expanded(
+-          child: _Capsule(
+-            icon: AppIcons.restart,
+-            label: l10n.phoneEngineRestart,
+-            onTap: running ? () => unawaited(EngineControl.restart(container)) : null,
+-          ),
++        _Capsule(
++          icon: AppIcons.play,
++          label: phase == RuntimePhase.error ? l10n.phoneEngineStartAgain : l10n.phoneEngineStart,
++          busy: phase == RuntimePhase.starting || phase == RuntimePhase.installing,
++          primary: down,
++          onTap: down ? () => unawaited(EngineControl.restart(container)) : null,
++        ),
++        _Capsule(
++          icon: AppIcons.stop,
++          label: l10n.commonStop,
++          busy: phase == RuntimePhase.stopping,
++          onTap: running ? () => _confirmStop(context, ref) : null,
++        ),
++        _Capsule(
++          icon: AppIcons.restart,
++          label: l10n.phoneEngineRestart,
++          onTap: running ? () => unawaited(EngineControl.restart(container)) : null,
+         ),
+       ],
+     );
+@@ -333,6 +334,7 @@
+       button: true,
+       enabled: enabled,
+       label: label,
++      onTap: onTap,
+       excludeSemantics: true,
+       child: AnimatedOpacity(
+         opacity: enabled || busy ? 1 : 0.42,
+@@ -351,8 +353,9 @@
+               splashFactory: rowSplash(context),
+               highlightColor: fg.withValues(alpha: 0.08),
+               child: Padding(
+-                padding: const EdgeInsets.symmetric(horizontal: 12),
++                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                 child: Row(
++                  mainAxisSize: MainAxisSize.min,
+                   mainAxisAlignment: MainAxisAlignment.center,
+                   children: [
+                     SizedBox.square(
+@@ -368,8 +371,7 @@
+                     Flexible(
+                       child: Text(
+                         label,
+-                        maxLines: 1,
+-                        overflow: TextOverflow.ellipsis,
++                        textAlign: TextAlign.center,
+                         style: theme.textTheme.labelLarge?.copyWith(color: fg),
+                       ),
+                     ),

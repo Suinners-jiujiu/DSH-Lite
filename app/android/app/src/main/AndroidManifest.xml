@@ -65,8 +65,8 @@
         android:allowBackup="false"
         android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/ic_dsh_lite"
+        android:roundIcon="@drawable/ic_dsh_lite"
         android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true"
         android:networkSecurityConfig="@xml/network_security_config">
@@ -105,8 +105,8 @@
             android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
+            android:icon="@drawable/ic_dsh_lite"
+            android:roundIcon="@drawable/ic_dsh_lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -118,8 +118,8 @@
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
+            android:icon="@drawable/ic_dsh_lite"
+            android:roundIcon="@drawable/ic_dsh_lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -131,8 +131,8 @@
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_night"
-            android:roundIcon="@mipmap/ic_launcher_night_round">
+            android:icon="@drawable/ic_dsh_lite"
+            android:roundIcon="@drawable/ic_dsh_lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -144,8 +144,8 @@
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_frost"
-            android:roundIcon="@mipmap/ic_launcher_frost_round">
+            android:icon="@drawable/ic_dsh_lite"
+            android:roundIcon="@drawable/ic_dsh_lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -157,8 +157,8 @@
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_ink"
-            android:roundIcon="@mipmap/ic_launcher_ink_round">
+            android:icon="@drawable/ic_dsh_lite"
+            android:roundIcon="@drawable/ic_dsh_lite">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -180,7 +180,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="dshgo" />
+                <data android:scheme="dshlite" />
             </intent-filter>
             <!-- Opened from a file manager / chat app. (Shared ones come through ShareActivity:
                  one share target, not two.) -->
@@ -224,13 +224,13 @@
             android:theme="@android:style/Theme.NoDisplay" />
 
         <activity
-            android:name=".companion.CompanionAssistantUnlockActivity"
+            android:name=".companion.CompanionAssistantUnlockActivity" android:enabled="false"
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <service
-            android:name=".companion.CompanionAssistantService"
+            android:name=".companion.CompanionAssistantService" android:enabled="false"
             android:exported="true"
             android:label="@string/companion_assistant_label"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
@@ -240,11 +240,11 @@
             <meta-data android:name="android.voice_interaction" android:resource="@xml/companion_assistant" />
         </service>
         <service
-            android:name=".companion.CompanionAssistantSessionService"
+            android:name=".companion.CompanionAssistantSessionService" android:enabled="false"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <service
-            android:name=".companion.CompanionAssistantRecognitionService"
+            android:name=".companion.CompanionAssistantRecognitionService" android:enabled="false"
             android:exported="true"
             android:permission="android.permission.RECORD_AUDIO">
             <intent-filter>
@@ -286,7 +286,7 @@
         <!-- Quick Settings tile 「新对话」 (tile/NewChatTileService.kt). -->
         <!-- Same cached Flutter engine; explicit default-off companion residency. -->
         <service
-            android:name=".companion.CompanionAlwaysOnService"
+            android:name=".companion.CompanionAlwaysOnService" android:enabled="false"
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
@@ -332,7 +332,7 @@
 
         <!-- Keeps the floating pet's process up when only remote hosts are used (pet/PetOverlayService.kt). -->
         <service
-            android:name=".pet.PetOverlayService"
+            android:name=".pet.PetOverlayService" android:enabled="false"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -374,7 +374,7 @@
 
         <!-- 伙伴小屋 on the home screen (companion/CompanionWidget.kt). -->
         <receiver
-            android:name=".companion.CompanionWidgetProvider"
+            android:name=".companion.CompanionWidgetProvider" android:enabled="false"
             android:exported="false"
             android:label="@string/companion_widget_label">
             <intent-filter>
@@ -388,12 +388,12 @@
         <receiver android:name=".notify.NotifyActionReceiver" android:exported="false" />
         <!-- Only this private native process opens Android SQLite for the existing
              companion database. The Flutter process keeps its bundled SQLite. -->
-        <receiver android:name=".companion.CompanionReminderReceiver"
+        <receiver android:name=".companion.CompanionReminderReceiver" android:enabled="false"
             android:exported="false" android:process=":companion_reminder" />
-        <service android:name=".companion.CompanionReminderJob"
+        <service android:name=".companion.CompanionReminderJob" android:enabled="false"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" android:process=":companion_reminder" />
-        <receiver android:name=".companion.CompanionReminderJob$Receiver"
+        <receiver android:name=".companion.CompanionReminderJob$Receiver" android:enabled="false"
             android:exported="false" android:process=":companion_reminder">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -1,5 +1,7 @@
 {
   "remoteWebTitle": "DSH Web",
+  "remoteWebConsentTitle": "通过中继打开远程网页？",
+  "remoteWebConsentBody": "DSH Remote 中继会解密此网页连接。中继运营方可以读取网页内容和你的网页会话，包括你查看或输入的消息。",
   "remoteWebOpening": "正在打开 DSH Web…",
   "remoteWebFailed": "没能打开 DSH Web",
   "remoteWebRefresh": "刷新首页",

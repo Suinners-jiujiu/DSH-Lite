@@ -3,113 +3,83 @@ import 'package:flutter/rendering.dart';
 
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'brand_glyph.g.dart';
 
-/// The dsh-go mark: a fish tail with its bubble.
-///
-/// Vector paths generated from the brand masters in `assets/brand/`
-/// (`brand_glyph.g.dart`, by `tool/make_brand_mark.py`), in the launcher icon's
-/// 108 grid, so the mark and the themed launcher layer
-/// (`android/app/src/main/res/drawable/ic_launcher_monochrome.xml`) never drift
-/// apart.
-///
-/// - By default the colour glyph: soft blue and lilac glass, one tuning for light
-///   pages and one for dark, picked by the theme.
-/// - [color]: one flat tint (a quiet footer, white on the poster card).
-/// - [tile]: the launcher tile, the glyph on the icon's gradient rounded square.
+/// Static internal-build mark, shared with the Android launcher.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 28, this.color, this.tile = false});
 
-  /// Height of the glyph (its width is [aspect] × this), or the side of the tile when
-  /// [tile] is true.
   final double size;
-
-  /// A flat tint instead of the colour glyph. Ignored on a tile.
   final Color? color;
-
-  /// Draw the launcher tile (splash, about, update).
   final bool tile;
 
-  /// Width / height of the glyph.
-  static const aspect = BrandGlyph.aspect;
-
-  /// The glyph's visual centre, the area centroid of its ink, as fractions of its
-  /// width and height from the top left. A little below the box's centre: the body
-  /// carries the weight.
-  static final visualCentre = Offset(
-    (BrandGlyph.centroid.dx - BrandGlyph.box.left) / BrandGlyph.box.width,
-    (BrandGlyph.centroid.dy - BrandGlyph.box.top) / BrandGlyph.box.height,
-  );
-
-  /// How far to move a glyph of height [size] so its visual centre, not its box,
-  /// sits on the centre of the space it is centred in.
-  static Offset opticalShift(double size) =>
-      Offset((0.5 - visualCentre.dx) * size * aspect, (0.5 - visualCentre.dy) * size);
+  static const double aspect = 1;
+  static const visualCentre = Offset(0.5, 0.5);
+  static Offset opticalShift(double size) => Offset.zero;
 
   @override
-  Widget build(BuildContext context) {
-    final style = tile
-        ? _Style.tile
-        : color != null
-        ? _Style.mono
-        : Theme.of(context).brightness == Brightness.dark
-        ? _Style.dark
-        : _Style.light;
-    return Semantics(
-      label: AppInfo.wordmark,
-      image: true,
-      child: CustomPaint(
-        size: tile ? Size.square(size) : Size(size * aspect, size),
-        painter: _BrandPainter(style, color),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    label: AppInfo.wordmark,
+    image: true,
+    child: CustomPaint(size: Size.square(size), painter: _LiteMarkPainter(color, tile)),
+  );
 }
 
-enum _Style { light, dark, mono, tile }
+class _LiteMarkPainter extends CustomPainter {
+  const _LiteMarkPainter(this.tint, this.tile);
+  final Color? tint;
+  final bool tile;
 
-class _BrandPainter extends CustomPainter {
-  const _BrandPainter(this.style, this.color);
+  static final _tail = Path()
+    ..moveTo(9.4, 18.8)
+    ..cubicTo(5.2, 27, 7, 39.8, 16.2, 46.9)
+    ..cubicTo(24.5, 55.5, 37.8, 54.3, 42.6, 61.5)
+    ..cubicTo(45.2, 65, 45.4, 69.2, 43.5, 73.7)
+    ..lineTo(57.5, 77.6)
+    ..cubicTo(53.8, 70.5, 53.7, 65.7, 56.6, 61.5)
+    ..cubicTo(61.4, 54.2, 73.7, 54.9, 83.2, 46.1)
+    ..cubicTo(92.2, 37.5, 94.2, 26.8, 90.7, 18.8)
+    ..cubicTo(87, 27.8, 80.5, 29.1, 69.7, 31.3)
+    ..cubicTo(59.4, 33.4, 53, 37.6, 50, 44)
+    ..cubicTo(46.8, 37.5, 40.3, 33.2, 30.1, 31.3)
+    ..cubicTo(18.7, 29, 12.8, 27.2, 9.4, 18.8)
+    ..close();
 
-  final _Style style;
-  final Color? color;
+  static final _facet = Path()
+    ..moveTo(51.4, 57.3)
+    ..cubicTo(54.1, 47.1, 61.6, 40.3, 72.1, 37.4)
+    ..cubicTo(80.8, 35, 85.6, 32.9, 89.7, 27.8)
+    ..cubicTo(85.6, 38.4, 80.2, 44.5, 71.3, 47.6)
+    ..cubicTo(63.1, 50.3, 56.5, 51.1, 51.4, 57.3)
+    ..close();
+
+  static final _wave = Path()
+    ..moveTo(20.5, 82.9)
+    ..cubicTo(27.3, 72.9, 37.7, 71.4, 48.8, 76.1)
+    ..cubicTo(60.6, 81.1, 69.5, 80.7, 78.1, 75.2)
+    ..cubicTo(71.5, 84.8, 60.2, 86.7, 47.4, 82)
+    ..cubicTo(37, 78.1, 29.2, 77.1, 20.5, 82.9)
+    ..close();
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    if (style == _Style.tile) {
-      const box = BrandGlyph.tileBox;
-      canvas.scale(size.width / box.width, size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      canvas.drawPath(BrandGlyph.tile, Paint()..shader = BrandGlyph.tileFill);
-      _glass(canvas, dark: true);
-    } else {
-      const box = BrandGlyph.box;
-      canvas.scale(size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      if (style == _Style.mono) {
-        final paint = Paint()..color = color!;
-        canvas.drawPath(BrandGlyph.body, paint);
-        canvas.drawPath(BrandGlyph.bubble, paint);
-      } else {
-        _glass(canvas, dark: style == _Style.dark);
-      }
+    canvas.scale(size.width / 100, size.height / 100);
+    final filled = tile || tint == null;
+    if (filled) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(25)),
+        Paint()..color = Colors.white,
+      );
     }
+    final ink = Paint()..color = filled ? const Color(0xff145bc6) : tint!;
+    canvas.drawPath(_tail, ink);
+    if (filled) canvas.drawPath(_facet, Paint()..color = const Color(0xff86c8ff));
+    canvas.drawPath(_wave, ink);
     canvas.restore();
   }
 
-  /// The colour glyph: the tail's gradient over the whole silhouette, the fin (behind
-  /// the stem) and the belly (in front of it) over that, then the bubble.
-  static void _glass(Canvas canvas, {required bool dark}) {
-    canvas
-      ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-      ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-      ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-      ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-  }
-
   @override
-  bool shouldRepaint(_BrandPainter old) => old.style != style || old.color != color;
+  bool shouldRepaint(_LiteMarkPainter oldDelegate) => oldDelegate.tint != tint || oldDelegate.tile != tile;
 }
 
 /// The glyph and a wordmark on one line.

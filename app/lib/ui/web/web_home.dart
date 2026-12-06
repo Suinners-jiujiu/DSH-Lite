@@ -18,9 +18,12 @@
 // (dsh_web_state.js), so the native interface, a cold start and the launcher's
 // recent conversations agree with it.
 
+import '../../lite_features.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,30 +74,37 @@ class WebHome extends ConsumerStatefulWidget {
 }
 
 class _WebHomeState extends ConsumerState<WebHome> {
-  final _link = DshWebLink();
+  var _link = DshWebLink();
 
-  /// The conversation the page last reported (or was sent to).
+  /// The last confirmed render. A reported null is a visible new-chat page.
+  bool _hasWebSession = false;
   String? _webSession;
 
   @override
   void initState() {
     super.initState();
     if (widget.initial case final target?) {
-      _webSession = target.sessionId;
       unawaited(_link.open(target));
     }
     // Another host's page has not opened anything yet: a conversation chosen
     // there opens even when its id is the one this page last showed.
     ref.listenManual(activeHostProvider, (previous, next) {
-      if (previous != next) _webSession = null;
+      if (previous == next) return;
+      _hasWebSession = false;
+      _webSession = null;
+      // Pending opens and page replies belong to the host that issued them,
+      // even when SSH reuses a loopback port for the next host.
+      setState(() => _link = DshWebLink());
     });
     // Something chose a conversation (a notification, a recent shortcut, the
     // banner): the page goes there, once it has been rebuilt for the host.
     ref.listenManual(currentSessionProvider, (_, next) {
-      if (next == null || next == _webSession) return;
-      _webSession = next;
+      if (next == null || (_hasWebSession && next == _webSession)) return;
+      final link = _link;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_link.open(DshWebTarget(sessionId: next)));
+        if (mounted && link == _link) {
+          unawaited(link.open(DshWebTarget(sessionId: next)));
+        }
       });
     });
     ref.listenManual(webOpenProvider, (_, request) {
@@ -103,28 +113,34 @@ class _WebHomeState extends ConsumerState<WebHome> {
   }
 
   void _onSession(String? id) {
-    if (id == _webSession) return;
+    _hasWebSession = true;
     _webSession = id;
-    ref.read(currentSessionProvider.notifier).select(id);
+    if (ref.read(currentSessionProvider) != id) ref.read(currentSessionProvider.notifier).select(id);
   }
 
   void _take(WebOpenRequest request) {
     ref.read(webOpenProvider.notifier).taken(request);
+    final link = _link;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || link != _link) return;
       Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
-      unawaited(_open(request));
+      unawaited(_open(request, link));
     });
   }
 
-  Future<void> _open(WebOpenRequest request) async {
+  Future<void> _open(WebOpenRequest request, DshWebLink link, {({String? session})? retryFrom}) async {
     // A DSH Remote host's page takes no scripts (remote_web_page.dart), nor
     // does the empty page while it is away: it stays where it is, and a share
     // falls back at once, not in 30 seconds or on some later host's page.
     final scripted = ref.read(activeHostProvider).kind != HostKind.relay;
-    if (scripted) await _link.open(request.target);
+    final hadSession = _hasWebSession;
+    final renderedSession = _webSession;
+    bool sameSession() => mounted && link == _link && hadSession && _hasWebSession && renderedSession == _webSession;
     final compose = request.compose;
-    if (compose == null) return;
+    if (compose == null) {
+      if (scripted) await link.open(request.target);
+      return;
+    }
     final problems = [...compose.problems];
     final files = <({String name, String? type, String base64})>[];
     var bytes = 0;
@@ -137,25 +153,38 @@ class _WebHomeState extends ConsumerState<WebHome> {
       files.add((name: a.name, type: a.mediaType, base64: base64Encode(a.bytes)));
     }
     final text = compose.text.trim();
+    // Keep this share's New action and its paste together in the page, so
+    // another share or navigation cannot lend it a different opening.
+    final bindNew = !kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+        request.target.newSession && (text.isNotEmpty || files.isNotEmpty);
+    if (scripted && !bindNew) await link.open(request.target);
     if (text.isEmpty && files.isEmpty) return _tell(problems);
-    final result = scripted ? await _link.compose(text, files: files) : const WebComposeResult();
+    final result = scripted && link == _link
+        ? await link.compose(text, files: files, openNewSession: bindNew, retryFrom: retryFrom)
+        : const WebComposeResult();
     if (text.isNotEmpty && !result.text) {
       await Clipboard.setData(ClipboardData(text: text));
       problems.insert(0, appL10n.webTextCopied);
     }
     if (files.length > result.files) problems.add(appL10n.webAttachmentFailed);
-    _tell(problems);
+    _tell(problems, retry: bindNew && result.targetUnavailable && !result.text && result.files == 0 && sameSession() ? () {
+      if (sameSession()) unawaited(_open(request, link, retryFrom: (session: renderedSession)));
+    } : null);
   }
 
-  void _tell(List<String> problems) {
+  void _tell(List<String> problems, {VoidCallback? retry}) {
     if (problems.isEmpty || !mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(problems.first)));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(retry == null ? problems.first : problems.join('\n')),
+      persist: retry != null,
+      action: retry == null ? null : SnackBarAction(label: context.l10n.commonRetry, onPressed: retry),
+    ));
   }
 
   /// 切回原生界面: the native home opens on the conversation the page shows.
   Future<void> _toNative() async {
     final id = _webSession;
-    if (id != null && ref.read(currentSessionProvider) != id) {
+    if (_hasWebSession && ref.read(currentSessionProvider) != id) {
       ref.read(currentSessionProvider.notifier).select(id);
     }
     await ref.read(uiModeProvider.notifier).set(UiMode.native);
@@ -167,11 +196,16 @@ class _WebHomeState extends ConsumerState<WebHome> {
   Widget build(BuildContext context) {
     final access = ref.watch(dshWebAccessProvider);
     final phoneLayout = ref.watch(settingsProvider.select((s) => s.webPhoneLayout));
+    final link = _link;
+    void onSession(String? id) {
+      if (link == _link) _onSession(id);
+    }
+
     final Widget page = switch (access) {
-      LocalDshWeb() => LocalWebScreen(handle: _handle, link: _link, onSession: _onSession),
+      LocalDshWeb() => LocalWebScreen(handle: _handle, link: link, onSession: onSession),
       SshDshWeb(:final url, :final hostName) => WebViewPage(
         // A new forward (reconnect) or layout switch: a new page.
-        key: ValueKey((url, phoneLayout)),
+        key: ValueKey((link, url, phoneLayout)),
         url: url,
         title: context.l10n.webTitle,
         subtitle: hostName,
@@ -182,8 +216,8 @@ class _WebHomeState extends ConsumerState<WebHome> {
         phoneLayout: phoneLayout,
         leading: _handle,
         root: true,
-        link: _link,
-        onSession: _onSession,
+        link: link,
+        onSession: onSession,
       ),
       // A new Noise session (a reconnect): a new page and lease.
       RelayDshWeb(:final carrier, :final session) => RemoteWebPage(
@@ -191,13 +225,14 @@ class _WebHomeState extends ConsumerState<WebHome> {
         carrier: carrier,
         session: session,
         leading: _handle(44),
+        onCancel: _toNative,
       ),
       NoDshWeb(:final reason) => _NoWeb(reason: reason, handle: _handle),
     };
     return ChatAlertHost(
       child: Stack(
         fit: StackFit.expand,
-        children: [page, const LinkHost(), const WebEntryHost(), const ForumLinkHost(), const _PetHost()],
+        children: [page, const LinkHost(), const WebEntryHost(), const ForumLinkHost(), if (liteEntertainmentEnabled) const _PetHost()],
       ),
     );
   }
@@ -328,7 +363,7 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   }
 
   Future<void> _onEntry(LauncherEntry entry) async {
-    if (entry is OpenChatEntry) {
+    if (liteEntertainmentEnabled && entry is OpenChatEntry) {
       // A cold start may still be reading her saved sessions.
       await ref.read(companionSessionsProvider.notifier).ready;
       if (!mounted) return;
@@ -362,6 +397,7 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
         ref.read(activeHostProvider.notifier).select(host);
         ref.read(currentSessionProvider.notifier).select(sessionId);
       case OpenCompanionTaskEntry(:final taskId, :final taskRev):
+        if (!liteEntertainmentEnabled) return;
         if (mounted) {
           await Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute<void>(
@@ -370,8 +406,10 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
           );
         }
       case CompanionAssistantEntry():
+        if (!liteEntertainmentEnabled) return;
         if (mounted) await openCompanionAssistant(context, ref, entry);
       case OpenCompanionEntry(:final room):
+        if (!liteEntertainmentEnabled) return;
         // As on the native home: her room, never the page's conversation.
         if (room && mounted) await showCompanionRoom(context, ref);
     }

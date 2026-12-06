@@ -1,44 +1,32 @@
-// Which conversation DSH Web shows, for the app (网页模式): the official
-// client keeps its selection in localStorage (`dsh.sessions.current`, the
-// store the open bridge writes too); this reports it to the `DshAppState`
-// channel on every change, so switching back to the native interface, a
-// notification and a cold start all agree on where the person is. Injected
-// after every load; idempotent. Reads and passes through only: the official
-// client's storage calls behave exactly as before.
-(function () {
-  if (window.__dshAppState) return;
-  var KEY = 'dsh.sessions.current';
+// Reports the main conversation rendered by DSH Web. Its persisted selection
+// can belong to a prior host or a requested session the page failed to open.
+(function installDshAppState(documentId) {
+  var prior = window.__dshAppState;
+  if (prior && prior.document === documentId) return;
+  if (prior) prior.observer.disconnect();
 
   function current() {
-    try {
-      return (JSON.parse(localStorage.getItem(KEY) || '{}') || {}).sessionId || null;
-    } catch (e) {
-      return null;
-    }
+    var body = document.querySelector('[data-slot="main.conversation"] [data-conversation-content]');
+    if (!body) return undefined; // Still loading, or a different panel covers the conversation.
+    var id = body.getAttribute('data-conversation-session');
+    if (id) return id;
+    // The official client renders its unbound new-chat composer in hero phase.
+    return body.getAttribute('data-content-phase') === 'hero' ? null : undefined;
   }
 
   var reported;
   function report() {
     var id = current();
-    if (id === reported) return;
+    if (id === undefined || id === reported) return;
     reported = id;
-    try {
-      if (window.DshAppState) window.DshAppState.postMessage(JSON.stringify({ session: id }));
-    } catch (e) {}
+    if (window.DshAppState) window.DshAppState.postMessage(JSON.stringify({ document: documentId, session: id }));
   }
 
-  function watch(name) {
-    var original = Storage.prototype[name];
-    Storage.prototype[name] = function (key) {
-      var result = original.apply(this, arguments);
-      if (this === window.localStorage && (key === KEY || name === 'clear')) report();
-      return result;
-    };
-  }
-  watch('setItem');
-  watch('removeItem');
-  watch('clear');
-
-  window.__dshAppState = { session: current };
+  var observer = new MutationObserver(report);
+  observer.observe(document.documentElement, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: ['data-conversation-session', 'data-content-phase'],
+  });
+  window.__dshAppState = { session: current, document: documentId, observer: observer };
   report();
-})();
+})

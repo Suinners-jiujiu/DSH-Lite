@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lite_features.dart';
 import 'feel_patterns.dart';
 
 export 'feel_patterns.dart' show Haptic;
@@ -409,7 +410,12 @@ abstract final class Feel {
       final dir = Directory('${(await getApplicationCacheDirectory()).path}/sounds');
       await dir.create(recursive: true);
       // The launch sound alone first: the launch screen wants it within a few hundred ms.
-      final order = [Cue.launch, ...Cue.values.where((c) => c != Cue.launch)];
+      final order = [
+        Cue.launch,
+        for (final cue in Cue.values)
+          if (cue != Cue.launch && (liteEntertainmentEnabled || (cue != Cue.modeCompanion && cue != Cue.modeTavern)))
+            cue,
+      ];
       for (final batch in [order.take(1), order.skip(1)]) {
         final files = <String, String>{};
         for (final cue in batch) {

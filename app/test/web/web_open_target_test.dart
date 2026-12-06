@@ -139,6 +139,28 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('a same-host selection during bridge installation runs after the bridge', (tester) async {
+      final link = DshWebLink();
+      await tester.pumpWidget(
+        testApp(WebViewPage(url: Uri.parse('http://127.0.0.1:3080/'), title: 'DSH', dshWeb: true, link: link)),
+      );
+      for (var i = 0; i < 20 && platform.controller.loads.isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      platform.controller
+        ..start()
+        ..finish();
+      await link.open(const DshWebTarget(sessionId: 'second'));
+      await injected(tester, 1);
+      final scripts = platform.controller.scripts;
+      final bridge = scripts.indexWhere((s) => s.contains('window.__dshAppOpen = function'));
+      expect(bridge, greaterThanOrEqualTo(0));
+      expect(opens(), hasLength(1));
+      expect(scripts.indexOf(opens().single), greaterThan(bridge));
+      expect(opens().single, contains('"session":"second"'));
+    });
+
     testWidgets('the target waits for the load that works, and lands once', (tester) async {
       await tester.pumpWidget(
         testApp(

@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lite_features.dart';
 import '../pets/overlay_channel.dart';
 import '../pets/pet_prefs.dart';
 import '../runtime/background_net.dart' show backgroundSettingsProvider;
@@ -61,7 +62,7 @@ List<AccessFeature> accessFeaturesFor(String os) => switch (os) {
   'ohos' => const [AccessFeature.alerts, AccessFeature.systemActions, AccessFeature.voice],
   _ when androidSystemFeaturesOn(os) => const [
     AccessFeature.files,
-    AccessFeature.pet,
+    if (liteEntertainmentEnabled) AccessFeature.pet,
     AccessFeature.phone,
     AccessFeature.background,
     AccessFeature.voice,
@@ -141,7 +142,7 @@ List<AccessItem> accessItemsFor(AccessFeature feature, String? vendor) {
   final own = vendorSwitches[vendor] ?? const <AccessItem>[];
   final items = switch (feature) {
     AccessFeature.files => [AccessItem.storage],
-    AccessFeature.pet => [AccessItem.overlay],
+    AccessFeature.pet => [if (liteEntertainmentEnabled) AccessItem.overlay],
     AccessFeature.phone => [AccessItem.accessibility, AccessItem.notifications, AccessItem.popup],
     AccessFeature.background => [
       AccessItem.notifications,
@@ -320,7 +321,6 @@ class SystemAccessDriver implements AccessDriver {
     }
     final bridge = ref.read(runtimeBridgeProvider);
     final phone = ref.read(phoneProvider.notifier);
-    final pet = ref.read(petOverlayProvider.notifier);
     final info = _safe(() => ref.read(backgroundSettingsProvider.future));
     final mic = _readMic();
     final storage = _safe(() async => (await bridge.storageStatus()).granted);
@@ -331,7 +331,7 @@ class SystemAccessDriver implements AccessDriver {
       await phone.refreshStatus();
       return true;
     });
-    final overlay = _safe(pet.refresh);
+    final overlay = liteEntertainmentEnabled ? _safe(ref.read(petOverlayProvider.notifier).refresh) : null;
     await phoneRead;
     final status = ref.read(phoneProvider).status;
     final petStatus = await overlay;
@@ -389,6 +389,7 @@ class SystemAccessDriver implements AccessDriver {
         case AccessItem.accessibility:
           return ref.read(phoneProvider.notifier).openAccessibilitySettings();
         case AccessItem.overlay:
+          if (!liteEntertainmentEnabled) return false;
           // On with it: the pet is what the permission is for. A vivo switch the
           // system doesn't report opens the app's page instead.
           await ref.read(petOverlayProvider.notifier).turnOn();
@@ -611,7 +612,7 @@ class AccessSetupController extends Notifier<AccessSetup> {
     if (restart && !restarting && (phase == RuntimePhase.running || phase == RuntimePhase.starting)) {
       unawaited(EngineControl.restart(ref.container));
     }
-    if (features.contains(AccessFeature.pet)) {
+    if (liteEntertainmentEnabled && features.contains(AccessFeature.pet)) {
       // The pet itself, or the floating window has nothing to show (a light
       // phone starts without one). Also in the app when the window stays off.
       await attempt(ref.read(petPrefsProvider.notifier).adoptDefault);

@@ -1,0 +1,90 @@
+{
+  "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/LiveActivity.kt": {
+    "after": "80665431457d8b1d6a9bb8c283f7f0f41b84df44c15be8243f9974cb185c4c17",
+    "before": "b0f02a634b113a60e2ad7704b22baf5966192bef7f858264bd2e7914d2593536"
+  },
+  "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetSprites.kt": {
+    "after": "6712c8a009dd1c6a46acaf34f1d53ab4f58cdd0e29cf26c8707a9b513d5c0b87",
+    "before": "36b5abb0625886afc7398212544e4d5b0e4e8e373f561602a7b079bba9441fc0"
+  },
+  "app/android/app/src/main/res/drawable/ic_lite_notification.xml": {
+    "after": "cff54aec7734503b09c9c2e970c88e7373748a216a2c4dc1b715b1c9b0668d63",
+    "before": null
+  },
+  "app/android/app/src/main/res/mipmap-anydpi/ic_dsh_lite.xml": {
+    "after": "9fa4be93ccf89e120b9259beacf0239c7f0d9c48906739f003dd1515064cd6c9",
+    "before": null
+  },
+  "app/android/app/src/main/res/values/lite_candidate_icon_aliases.xml": {
+    "after": "0ffb14ff74fdacd1ae0ba4cc5bc63c76d2dbbd6ca5f559f82e0a18dbe2858d1f",
+    "before": null
+  },
+  "app/lib/l10n/app_en.arb": {
+    "after": "bc4981edae0c5851c1f4c0486b095bc870c6811e3dde4f7f0f45388babaea798",
+    "before": "f51b8bade76ef0740c1ba422c1405d930fe40f057945442b077eba99810cd781"
+  },
+  "app/lib/l10n/app_zh.arb": {
+    "after": "ac605a811d7bbb96b12603d559ac740a7105f24b0d78550d43cd59c7b18e5fc4",
+    "before": "4af02a87820e7678d274a784fe8df8b3b2959ac508695d00d1ef4dce4f54e394"
+  },
+  "app/lib/l10n/gen/app_localizations.dart": {
+    "after": "dd442bf1f4838657a4c7d6fbe90f000a0e245b78052f8815e47d7745bdb2b02b",
+    "before": "ba08a09089b88ebb55102fbc34d43a511106e6eee03bd9afa47a967c1849beb2"
+  },
+  "app/lib/l10n/gen/app_localizations_en.dart": {
+    "after": "492c99a9a42a7f29720d329683b17f7a0467901250852dcb12f4ae77670e1ceb",
+    "before": "6a310262c40d2151084fba969fc06ce4ca28e51f6ee6205799f409194988c057"
+  },
+  "app/lib/l10n/gen/app_localizations_zh.dart": {
+    "after": "e7298ead7832aeccd11a5dd549da5374264b282972e6c7ee0c5e21a3c2b137e4",
+    "before": "7f08e627783f4c73aa94fe2ca7a23ea17c1010e0750dc2d1093089e9130276e4"
+  },
+  "app/lib/l10n/parts/shell_en.arb": {
+    "after": "33370306f7c6e4050eafa573aaa06f654334ad57e1081e8474550e848b760ad8",
+    "before": "8cbb85dd6b4ac8397450e3d6df23d6a139eff728f4147514d229df8c5d09f73a"
+  },
+  "app/lib/l10n/parts/shell_zh.arb": {
+    "after": "a90cc4acc96e7ddc84fa291cabe7ce5c2783f1d5ffd4a671ace60897dd81aa56",
+    "before": "a9533f27cca6df38b63616dd317b1d2a60470ef19b52451ce379f3a4266705ec"
+  },
+  "app/lib/pets/pet_prefs.dart": {
+    "after": "94e5d8523bf09e38f4575b8d06d72ace7f78e44f3252b7774e5e2db0df17e3d8",
+    "before": "8cf50969664603c0349aa2b23e11380c0976c07f7c65fd00b0535f2a10b9324e"
+  },
+  "app/lib/pets/pet_signals.dart": {
+    "after": "48a81df9154d034c0c5091ce1912f4ed9886ef3f34543bcbb1c440b10b1ec009",
+    "before": "f4f28971486f286f98a4953eb9fab8a459fccebd1ecb0188c1c57af5ff3f7604"
+  },
+  "app/lib/ui/chat/empty_state.dart": {
+    "after": "3b5df477896d32589753e72500473b27c7f910da8f3c272918ac9da4ae34dfde",
+    "before": "4cb8d1d999390f75ec46dfff09da7e03ec8b67a9440492c0c3130054f0032371"
+  },
+  "app/lib/ui/chat/widgets/activity_strip.dart": {
+    "after": "fa43b3af94b1a7c7a5d4da3038ea5a07526a8c79bc70952532aef8795fe13e3e",
+    "before": "6898c2d70902708e2deae9fce30edcd849bb26e7e0566bec1c6f8a80e8e3e553"
+  },
+  "app/lib/ui/chat/widgets/lite_activity_mark.dart": {
+    "after": "45cdd68870c8f635d22c3368a2f78f66ad8d0e7aaa3d6ca269522b283616d69f",
+    "before": null
+  },
+  "app/lib/ui/launch/launch_overlay.dart": {
+    "after": "3beb73235f69d7f71f25b03c93856abea3a8109539d74f2c6193a00f615842f9",
+    "before": "5e4f1bf5b22457b5f03f530950b1ea9135a13356b073b5db6ed85adc5e8860db"
+  },
+  "app/lib/ui/settings/appearance/app_icon_picker.dart": {
+    "after": "f36be1bd9a6c5e8400407e135f98d995e86f80df4c1f62273ed1432752fae7ba",
+    "before": "7eedb197c65511ceea977b6e2ed99538f116f69b96577794941a0999fc668dd2"
+  },
+  "app/lib/ui/settings/appearance/launch_screen_section.dart": {
+    "after": "0958615bf32a63a0b32fa41f6d2da33731cf0228978c8de62b9cbea4bfbfe8e7",
+    "before": "5ff2e1d16743b5f58073b8c5671c6533956571dd0e8bbcdc94d12be6e85dc874"
+  },
+  "app/pubspec.yaml": {
+    "after": "83ad8b0cf451f96a79268e77c1e494eaffed20e819898109b4587136dc8d2cdf",
+    "before": "0e0a137d10a2142734f73bf27fe8b6c119c31493e85113ebbf38c06eb78af7ab"
+  },
+  "app/test/shell/lite_candidate_brand_test.dart": {
+    "after": "2cfe2071b6d209278239b9c463e16c45de6495059a5989670e9fe1aaf78780a5",
+    "before": null
+  }
+}

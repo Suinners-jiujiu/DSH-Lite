@@ -287,26 +287,19 @@ class LaunchController extends ChangeNotifier {
     try {
       final snapshot = await LaunchSnapshot.fromMap(await channel.begin());
       if (snapshot == null) return null;
-      final stored = await CustomLaunch.load();
-      final custom = stored != null && stored.on ? stored : null;
+
       if (_gaveUp) {
         snapshot.icon?.dispose();
         return null;
       }
-      final controller = LaunchController(snapshot: snapshot, custom: custom, channel: channel);
+      final controller = LaunchController(snapshot: snapshot, custom: null, channel: channel);
       channel.listen(controller.handOver);
-      if (custom != null) unawaited(controller.openMedia(screen ?? _screen()));
       active.value = controller;
       return controller;
     } catch (_) {
       unawaited(channel.done());
       return null;
     }
-  }
-
-  static Size _screen() {
-    final views = ui.PlatformDispatcher.instance.views;
-    return views.isEmpty ? const Size(1080, 2400) : views.first.physicalSize;
   }
 
   /// Opens the custom launch screen's picture ([screen] in physical pixels), off the first frame.

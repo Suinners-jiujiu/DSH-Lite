@@ -13,6 +13,7 @@
 library;
 
 import 'features_api.dart';
+import 'errors.dart';
 import 'json.dart';
 import 'plugins_api.dart';
 import 'session_api.dart';
@@ -156,6 +157,41 @@ const builtInAgentPresets = {'standard', 'ptc', 'minimal', 'cordis'};
 const agentPresetModule = '@deepseek-ai/dsh-agent-preset';
 
 extension EditorsApi on DshClient {
+  /// The human-facing editor endpoint on target-aware hosts. Only a missing
+  /// method permits a caller to try the older conversation protocol.
+  Future<ScheduleTask?> createManualSchedule({
+    required String sessionId,
+    required String title,
+    required String prompt,
+    required ScheduleTiming timing,
+  }) async {
+    final Object? value;
+    try {
+      value = await rpc.call('schedule/create', {
+        'request': {
+          'title': title,
+          'prompt': prompt,
+          'timing': timing.toChange(),
+          'target': {'kind': 'session', 'sessionId': sessionId},
+        },
+      });
+    } on DshRemoteException catch (error) {
+      if (const {'gateway/method-not-found', 'remote/method-not-found', 'METHOD_NOT_FOUND'}.contains(error.code)) {
+        return null;
+      }
+      rethrow;
+    }
+    final task = ScheduleTask.fromJson(value);
+    if (task == null ||
+        task.target?['kind'] != 'session' ||
+        task.sessionId != sessionId ||
+        task.title != title ||
+        task.prompt != prompt) {
+      throw const DshProtocolException('Unexpected schedule creation receipt');
+    }
+    return task;
+  }
+
   /// `schedule/update` with the stored record as `expected`: any of the
   /// name, the instruction and the run time ([timing]; omitted keeps the
   /// committed target). A rule kind may change; the Host recomputes the

@@ -57,7 +57,7 @@ import '../l10n/l10n.dart';
 import 'share_consumption.dart';
 
 /// Scheme of the app's own links.
-const appLinkScheme = 'dshgo';
+const appLinkScheme = 'dshlite';
 
 /// The native bridge: a broadcast stream of incoming links.
 class AppLinks {

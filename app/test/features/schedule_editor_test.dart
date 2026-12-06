@@ -61,6 +61,16 @@ class _Sessions extends SessionsController {
   }
 
   @override
+  Future<String> createForConnection(
+    HostConnection conn, {
+    required bool Function() isCurrent,
+    bool autoApprove = true,
+  }) {
+    if (!isCurrent()) throw const DshClosedException('schedule test owner changed');
+    return create(autoApprove: autoApprove);
+  }
+
+  @override
   Future<void> refresh() async {}
 }
 
@@ -69,6 +79,11 @@ class _ActiveHost extends ActiveHostController {
   HostRef build() => HostRef.local;
 
   void switchHost() => state = const HostRef.ssh('next-host');
+}
+
+class _ListOnlyScheduleCarrier extends FakePluginCarrier {
+  @override
+  bool allowsEndpoint(String endpoint) => endpoint != 'schedule/create' && super.allowsEndpoint(endpoint);
 }
 
 class _Settings extends SettingsController {
@@ -97,6 +112,21 @@ final _rrule = {
 };
 
 ScheduleTask _task(Map<String, Object?> entry) => ScheduleTask.fromJson(entry)!;
+
+Map<String, Object?> reviewedQuestion(String eventId, String session, String operation, Map<String, Object?> record) {
+  final frame = scheduleQuestionFrame(eventId, session: session);
+  final question = (((frame['request']! as Map)['questions'] as List).single as Map);
+  question['question'] =
+      'Review complete instruction\n\n${jsonEncode({
+        'operation': operation,
+        'sessionId': session,
+        'task': {
+          'target': {'kind': 'session', 'sessionId': session},
+          'record': record,
+        },
+      })}';
+  return frame;
+}
 
 void main() {
   setUpAll(loadTestFonts);
@@ -157,12 +187,20 @@ void main() {
         });
         return result.future;
       };
-      await pump(tester, ScheduleEditorPage(task: _task(_daily), now: _now));
-      await tester.enterText(find.widgetWithText(TextField, '日报提醒'), '新名字');
+      final review = jsonDecode((payload['questions'][0]['question'] as String).split('\n\n').last);
+      final record = Map<String, Object?>.from(review['task']['record'] as Map);
+      await pump(tester, ScheduleEditorPage(task: _task({...record, 'sessionId': 's1', 'title': '旧标题'}), now: _now));
+      await tester.enterText(find.widgetWithText(TextField, '旧标题'), '合成每日检查');
       await tester.tap(find.text('保存'));
       await pumpFrames(tester);
-      expect(find.text('合成每日检查'), findsOneWidget);
-      expect(find.textContaining('1. 检查合成项目，保留完整结果与换行。\n2.'), findsOneWidget);
+      expect(find.descendant(of: find.byType(ScheduleQuestionBody), matching: find.text('合成每日检查')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ScheduleQuestionBody),
+          matching: find.textContaining('1. 检查合成项目，保留完整结果与换行。\n2.'),
+        ),
+        findsOneWidget,
+      );
       final submit = find.widgetWithText(FilledButton, '提交');
       await tester.ensureVisible(submit);
       await pumpFrames(tester);
@@ -203,7 +241,7 @@ void main() {
       final result = Completer<Object?>();
       carrier.handlers[r'$events/result'] = (_) => null;
       carrier.handlers['schedule/update'] = (_) {
-        carrier.link!.push(scheduleQuestionFrame('edit-question'));
+        carrier.link!.push(reviewedQuestion('edit-question', 's1', 'update', {..._daily, 'title': '新名字'}));
         return result.future;
       };
       await pump(tester, ScheduleEditorPage(task: _task(_daily), now: _now));
@@ -217,7 +255,8 @@ void main() {
       final result = await pendingEdit(tester);
       expect(find.byType(QuestionCard), findsOneWidget);
       final card = tester.widget<QuestionCard>(find.byType(QuestionCard));
-      expect(find.text(card.request.questions.single.question), findsOneWidget);
+      expect(tester.widget<ScheduleQuestionBody>(find.byType(ScheduleQuestionBody)).text, card.request.questions.single.question);
+      expect(find.descendant(of: find.byType(ScheduleQuestionBody), matching: find.text('Review complete instruction')), findsOneWidget);
       expect(card.request.questions.single.question, contains('complete instruction'));
       expect(find.text('授权 / Authorize'), findsOneWidget);
       expect(find.text('拒绝 / Reject'), findsOneWidget);
@@ -304,7 +343,11 @@ void main() {
       carrier.handlers['schedule/catalog'] = (_) => <Object?>[];
       carrier.handlers[r'$events/result'] = (_) => null;
       carrier.handlers['session/prompt'] = (_) {
-        carrier.link!.push(scheduleQuestionFrame('create-question', session: 'new-1'));
+        final record = {..._daily, 'title': '日报', 'prompt': '写日报'};
+        carrier.link!.push(
+          reviewedQuestion('concurrent-after-save', 'new-1', 'create', {...record, 'time': '10:00:00'}),
+        );
+        carrier.link!.push(reviewedQuestion('create-question', 'new-1', 'create', record));
         return {'accepted': true};
       };
       await pump(tester, ScheduleEditorPage(now: _now));
@@ -312,12 +355,21 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), '写日报');
       await tester.tap(find.text('创建'));
       await pumpFrames(tester);
+      carrier.link!.push(scheduleQuestionFrame('other-operation', session: 'new-1'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await pumpFrames(tester);
       expect(find.byType(QuestionCard), findsOneWidget);
       expect(tester.widget<QuestionCard>(find.byType(QuestionCard)).request.sessionId, 'new-1');
       expect(carrier.argsOf(r'$events/result'), isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpFrames(tester);
       expect((carrier.argsOf(r'$events/result').single['outcome']! as Map)['kind'], 'rejected');
+      expect(carrier.argsOf(r'$events/result').single['eventId'], 'create-question');
+      expect(
+        client.mux.pendingRequests.whereType<UserQuestionRequestedEvent>().map((e) => e.request.eventId),
+        containsAll(['other-operation', 'concurrent-after-save']),
+      );
       // Let the existing creation wait release its timers after leaving.
       await tester.pump(const Duration(minutes: 2, seconds: 1));
       await tester.pumpAndSettle();
@@ -529,6 +581,156 @@ void main() {
   });
 
   group('create', () {
+    testWidgets('a carrier without manual creation shows its limit before allocating a chat', (tester) async {
+      await client.close();
+      carrier = _ListOnlyScheduleCarrier();
+      client = DshClient.withCarrier(carrier);
+      await pump(tester, ScheduleEditorPage(now: _now));
+      final submit = find.byType(FilledButton);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      expect(find.text('创建'), findsNothing);
+      expect(sessions.creates, 0);
+      expect(carrier.argsOf('session/create'), isEmpty);
+      expect(carrier.argsOf('schedule/create'), isEmpty);
+      expect(carrier.argsOf('session/prompt'), isEmpty);
+    });
+
+    test('Host time zone aliases match only the confirmed schedule zone', () {
+      final draft = ScheduleDraft.initial(timeZone: 'Asia/Kolkata', now: _now);
+      bool matches(String selected, String received) =>
+          draft.copyWith(timeZone: selected).matchesCreatedTask(_task({..._daily, 'timeZone': received}));
+      expect(matches('Asia/Kolkata', 'Asia/Calcutta'), isTrue);
+      expect(matches('US/Eastern', 'America/New_York'), isTrue);
+      expect(matches('Etc/GMT', 'UTC'), isTrue);
+      expect(matches('America/Toronto', 'America/New_York'), isFalse);
+    });
+
+    testWidgets('Host input rejection allows a corrected task to be submitted', (tester) async {
+      carrier.handlers['schedule/create'] = (_) => throw const DshRemoteException('schedule/input-invalid', 'bad rule');
+      await pump(tester, ScheduleEditorPage(now: _now));
+      await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
+      await tester.enterText(find.byType(TextField).at(1), '写日报');
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(carrier.argsOf('schedule/create'), hasLength(1));
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '创建')).onPressed, isNotNull);
+      carrier.handlers['schedule/create'] = (_) => {
+        ..._entry('corrected', 'weekly', {'time': '09:00:00', 'timeZone': 'Asia/Shanghai', 'weekdays': [1, 2, 3, 4, 5]}),
+        'target': {'kind': 'session', 'sessionId': 'new-1'},
+        'title': '日报',
+        'prompt': '写日报',
+      };
+      await tester.tap(find.text('重复'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('工作日').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(carrier.argsOf('schedule/create'), hasLength(2));
+      expect((carrier.argsOf('schedule/create').last['request'] as Map)['timing'], containsPair('kind', 'weekly'));
+      expect(sessions.creates, 1);
+      expect(carrier.argsOf('session/prompt'), isEmpty);
+    });
+
+    testWidgets('manual creation sends the selected timing and session to the Host after confirmation', (tester) async {
+      carrier.handlers['schedule/catalog'] = (_) => <Object?>[];
+      carrier.handlers['schedule/create'] = (_) => {
+        ..._entry('sch-manual', 'daily', {'time': '09:00:00', 'timeZone': 'Asia/Shanghai'}),
+        'target': {'kind': 'session', 'sessionId': 'new-1'},
+        'title': '日报',
+        'prompt': '写日报',
+        'status': 'active',
+      };
+      await pump(tester, ScheduleEditorPage(now: _now));
+      await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
+      await tester.enterText(find.byType(TextField).at(1), '写日报');
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      expect(carrier.argsOf('schedule/create'), isEmpty);
+      expect(find.text('确认'), findsOneWidget);
+      await tester.tap(find.text('取消').last);
+      await tester.pumpAndSettle();
+      expect(sessions.creates, 0);
+      expect(carrier.argsOf('schedule/create'), isEmpty);
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(carrier.argsOf('schedule/create').single['request'], {
+        'title': '日报',
+        'prompt': '写日报',
+        'timing': {
+          'kind': 'daily',
+          'daily': {'time': '09:00:00', 'time_zone': 'Asia/Shanghai'},
+        },
+        'target': {'kind': 'session', 'sessionId': 'new-1'},
+      });
+      expect(carrier.argsOf('session/prompt'), isEmpty);
+    });
+
+    testWidgets('a refused manual task is never replayed through the conversation', (tester) async {
+      carrier.handlers['schedule/create'] = (_) => throw const DshRemoteException('permission/denied', 'Denied');
+      await pump(tester, ScheduleEditorPage(now: _now));
+      await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
+      await tester.enterText(find.byType(TextField).at(1), '写日报');
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(carrier.argsOf('schedule/create'), hasLength(1));
+      expect(carrier.argsOf('session/prompt'), isEmpty);
+      expect(find.byType(ScheduleEditorPage), findsOneWidget);
+    });
+
+    for (final outcome in ['incomplete receipt', 'different time', 'lost response']) {
+      testWidgets('manual creation blocks replay after $outcome', (tester) async {
+        carrier.handlers['schedule/create'] = (_) => switch (outcome) {
+          'incomplete receipt' => {'id': 'written-with-incomplete-receipt'},
+          'different time' => {
+            ..._entry('wrong-time', 'daily', {'time': '11:00:00', 'timeZone': 'Asia/Shanghai'}, session: 'new-1'),
+            'target': {'kind': 'session', 'sessionId': 'new-1'},
+            'title': '日报',
+            'prompt': '写日报',
+          },
+          _ => throw const DshClosedException('response lost'),
+        };
+        await pump(tester, ScheduleEditorPage(now: _now));
+        await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
+        await tester.enterText(find.byType(TextField).at(1), '写日报');
+        await tester.tap(find.text('创建'));
+        await pumpFrames(tester);
+        await tester.tap(find.text('确认'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '创建')).onPressed, isNull);
+        expect(carrier.argsOf('schedule/create'), hasLength(1));
+        expect(carrier.argsOf('session/prompt'), isEmpty);
+      });
+    }
+
+    testWidgets('changing host while the legacy catalog is loading never sends the old prompt', (tester) async {
+      final catalog = Completer<Object?>();
+      carrier.handlers['schedule/catalog'] = (_) => catalog.future;
+      await pump(tester, ScheduleEditorPage(now: _now));
+      await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
+      await tester.enterText(find.byType(TextField).at(1), '写日报');
+      await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
+      await pumpFrames(tester);
+      expect(carrier.argsOf('schedule/catalog'), isNotEmpty);
+      final container = ProviderScope.containerOf(tester.element(find.byType(ScheduleEditorPage)));
+      (container.read(activeHostProvider.notifier) as _ActiveHost).switchHost();
+      await pumpFrames(tester);
+      catalog.complete(<Object?>[]);
+      await pumpFrames(tester);
+      expect(carrier.argsOf('session/prompt'), isEmpty);
+      await tester.pump(const Duration(minutes: 2, seconds: 1));
+    });
+
     testWidgets('asks a new conversation to schedule_create, waits for the task, opens it', (tester) async {
       var created = false;
       carrier.handlers['schedule/catalog'] = (_) => [
@@ -537,7 +739,9 @@ void main() {
             'time': '09:00:00.000',
             'timeZone': 'Asia/Shanghai',
             'weekdays': [1, 2, 3, 4, 5],
-          }, session: 'new-1')..['title'] = '站会提醒',
+            'title': '站会提醒',
+            'prompt': '整理昨天的提交，发我摘要',
+          }, session: 'new-1'),
       ];
       carrier.handlers['schedule/history'] = (_) => {
         'id': 'sch-new',
@@ -578,6 +782,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
       await tester.pump();
       expect(find.text('正在对话里创建'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
@@ -617,6 +823,8 @@ void main() {
       await tester.tap(find.text('blog'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(carrier.argsOf('session/create').single, {
         'request': {'workspaceId': 'w2'},
@@ -626,13 +834,23 @@ void main() {
       expect(find.text('刚建的对话'), findsOneWidget);
 
       await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(carrier.argsOf('session/create'), hasLength(1), reason: 'the retry reuses the conversation');
       expect(carrier.argsOf('session/prompt'), hasLength(2));
     });
 
-    testWidgets('an existing conversation gets the request; a turn without a task fails softly', (tester) async {
-      carrier.handlers['schedule/catalog'] = (_) => <Object?>[];
+    testWidgets('legacy timeout with an unrelated concurrent task cannot claim success or replay', (tester) async {
+      carrier.handlers['schedule/catalog'] = (_) => [
+        if (carrier.argsOf('session/prompt').isNotEmpty)
+          _entry('concurrent', 'daily', {
+            'title': '日报',
+            'prompt': '写日报',
+            'time': '10:00:00',
+            'timeZone': 'Asia/Shanghai',
+          }, session: 's2'),
+      ];
       carrier.handlers['session/prompt'] = (_) => {'accepted': true};
       await pump(tester, ScheduleEditorPage(now: _now));
       await tester.enterText(find.widgetWithText(TextField, '比如：每日站会提醒'), '日报');
@@ -645,12 +863,15 @@ void main() {
       expect(find.text('模型'), findsNothing, reason: 'the conversation keeps its own model');
 
       await tester.tap(find.text('创建'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('确认'));
       await tester.pump();
       await tester.pump(const Duration(minutes: 2, seconds: 5));
       await tester.pumpAndSettle();
       expect(sessions.creates, 0);
       expect((carrier.argsOf('session/prompt').single['request']! as Map)['sessionId'], 's2');
-      expect(find.text('没能创建：还没等到结果'), findsOneWidget);
+      expect(find.textContaining('结果未知'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '创建')).onPressed, isNull);
       expect(find.text('去对话里看看'), findsOneWidget);
     });
   });

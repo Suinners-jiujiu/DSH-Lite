@@ -31,6 +31,7 @@ final updateInstallerProvider = Provider<UpdateInstaller>((ref) => const Channel
 final privilegedInstallerProvider = Provider<PrivilegedInstaller>((ref) => const ChannelPrivilegedInstaller());
 final updateSourcesProvider = Provider<UpdateSources>((ref) => defaultUpdateSources());
 final updateClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+final manualApkUpdatesProvider = Provider<bool>((ref) => ref.watch(operatingSystemProvider) == 'android');
 
 /// Flutter's `appFlavor` (`--flavor arm64`); the native ABI is the fallback.
 final updateFlavorNameProvider = Provider<String?>((ref) => appFlavor);
@@ -351,6 +352,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   @override
   AppUpdateState build() {
     ref.onDispose(() => _cancel?.cancel());
+    if (ref.watch(manualApkUpdatesProvider)) {
+      _loading = Future<void>.value();
+      return AppUpdateState(
+        current: AppVersion.tryParse(AppInfo.version) ?? const AppVersion(0, 0, 0),
+        loaded: true,
+        installable: false,
+        autoCheck: false,
+      );
+    }
     _loading = _load();
     if (_noticeOnly) {
       return AppUpdateState(
@@ -489,6 +499,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// Read only. Missing/ambiguous evidence never unlocks replay of a dispatched
   /// attempt, and a successful RPC alone is not installation success.
   Future<void> reconcileSelfUpdate() async {
+    if (ref.read(manualApkUpdatesProvider)) return;
     final read = ++_reconcileRead;
     final run = _run;
     SelfUpdatePending pending;

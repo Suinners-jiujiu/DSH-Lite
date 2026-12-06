@@ -154,8 +154,11 @@ void main() {
       findsOneWidget,
       reason: 'installed local runtime must expose index rescue without DSH RPC',
     );
-    await tester.ensureVisible(find.byKey(_tile));
-    await tester.tap(find.byKey(_tile));
+    final tile = find.byKey(_tile);
+    await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(tile.hitTestable(), findsOneWidget);
+    await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
   }

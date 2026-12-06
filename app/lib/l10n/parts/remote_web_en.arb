@@ -1,5 +1,7 @@
 {
   "remoteWebTitle": "DSH Web",
+  "remoteWebConsentTitle": "Open this remote web page?",
+  "remoteWebConsentBody": "The DSH Remote relay decrypts this web connection. Its operator can read the page content and your web session, including messages you view or enter.",
   "remoteWebOpening": "Opening DSH Web…",
   "remoteWebFailed": "Couldn’t open DSH Web",
   "remoteWebRefresh": "Refresh home page",

@@ -31,9 +31,14 @@ Future<void> _openFile(WidgetTester tester, String text) async {
     ),
   );
   await tester.tap(find.text('open'));
-  for (var i = 0; i < 10; i++) {
+  // The actual file read and decoder isolate run outside the widget clock.
+  final elapsed = Stopwatch()..start();
+  while (find.byType(ReplayPage).evaluate().isEmpty && find.byType(SnackBar).evaluate().isEmpty) {
+    if (elapsed.elapsed > const Duration(seconds: 10)) {
+      fail('Opening a conversation file produced neither a replay nor an error notice.');
+    }
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 16));
   }
   await tester.pump(const Duration(seconds: 1));
 }

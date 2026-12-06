@@ -2025,7 +2025,7 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
         private const val ARM_MS = 600L
 
         /** The app's page link for 解除限制 (lib/ui/settings/index/spots.dart). */
-        private const val UNLOCKS_LINK = "dshgo://open/phone-unlocks"
+        private const val UNLOCKS_LINK = "dshlite://open/phone-unlocks"
 
         /** An app icon not found in the active window is looked for again after this long. */
         private const val ICON_RETRY_MS = 3_000L

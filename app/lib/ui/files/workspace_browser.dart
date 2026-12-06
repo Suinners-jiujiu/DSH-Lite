@@ -58,6 +58,9 @@ String workspaceErrorText(Object error) {
     'workspace-file/not-directory' => appL10n.botsNotFolder,
     'offline' => appL10n.commonEngineUnreachable,
     'gateway/lookup-not-found' => appL10n.botsChatNotFound,
+    'gateway/internal' when error is DshRemoteException && error.message.endsWith(': permission denied') =>
+      appL10n.stateForbidden,
+    'gateway/internal' => appL10n.botsFolderReadFailed,
     _ when code.startsWith('gateway/') || code == 'METHOD_NOT_ALLOWED' => appL10n.botsBrowseUnsupported,
     _ => appL10n.botsFolderReadFailed,
   };

@@ -9,10 +9,12 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart' show ActiveHostController, HostKind, HostRef, activeHostProvider;
 import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/state/remote_web_state.dart';
+import 'package:dsh_app/state/ui_mode_state.dart';
 import 'package:dsh_app/ui/plugins/islands/island_platform.dart';
 import 'package:dsh_app/ui/remote/remote_web/remote_web_error.dart';
 import 'package:dsh_app/ui/remote/remote_web/remote_web_page.dart';
 import 'package:dsh_app/ui/web/dsh_web_launcher.dart';
+import 'package:dsh_app/ui/web/web_home.dart';
 import 'package:dsh_remote/dsh_remote.dart' show RemoteHostSession, RemoteRpcException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,12 +90,13 @@ void main() {
     await rpc.close();
   });
 
-  Future<ProviderContainer> pump(WidgetTester tester, {String os = 'android'}) async {
+  Future<ProviderContainer> pump(WidgetTester tester, {String os = 'android', Widget home = const _Opener()}) async {
     usePhoneView(tester);
     await tester.pumpWidget(
       testApp(
-        const _Opener(),
+        home,
         overrides: [
+          if (home is WebHome) ...ChatHarness().overrides,
           operatingSystemProvider.overrideWithValue(os),
           readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_live)),
           activeHostProvider.overrideWith(_RelayActive.new),
@@ -109,12 +112,85 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     await tester.tap(find.text('open'));
     await _frames(tester);
+    if (find.text(appL10n.commonContinue).evaluate().isNotEmpty) {
+      await tester.tap(find.text(appL10n.commonContinue));
+      await _frames(tester);
+    }
   }
 
   Future<void> remove(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await _frames(tester);
   }
+
+  testWidgets('Android Lite relay consent: native cancel sends no lease request', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('open'));
+    await _frames(tester);
+    expect(rpc.calls, isEmpty);
+    expect(platform.controllers, isEmpty);
+    expect(find.textContaining('中继运营方'), findsOneWidget);
+    final relayRoute = ModalRoute.of(tester.element(find.byType(RemoteWebPage)))!;
+    expect(relayRoute.isCurrent, isTrue);
+    await tester.tap(find.text(appL10n.commonCancel));
+    expect(relayRoute.isCurrent, isFalse, reason: 'Cancel must pop the relay route immediately');
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoteWebPage), findsNothing);
+    expect(find.text('open').hitTestable(), findsOneWidget);
+    expect(rpc.calls, isEmpty);
+    await remove(tester);
+  });
+
+  testWidgets('Android Lite relay consent: persistent Web home cancels back to native', (tester) async {
+    SharedPreferences.setMockInitialValues({UiModeController.key: 'web'});
+    final container = await pump(tester, home: const WebHome());
+    container.read(uiModeProvider);
+    await _frames(tester);
+    expect(container.read(uiModeProvider).web, isTrue);
+    expect(rpc.calls, isEmpty);
+    expect(platform.controllers, isEmpty);
+    await tester.tap(find.text(appL10n.commonCancel));
+    await _frames(tester);
+    expect(container.read(uiModeProvider).mode, UiMode.native);
+    expect(rpc.calls, isEmpty);
+    await remove(tester);
+  });
+
+  testWidgets('Android Lite relay consent: repeated continue opens once and replacement asks again', (tester) async {
+    await pump(tester, home: const WebHome());
+    final next = WebRpc();
+    addTearDown(next.close);
+    expect(rpc.calls, isEmpty);
+    final confirm = tester.widget<FilledButton>(find.widgetWithText(FilledButton, appL10n.commonContinue)).onPressed!;
+    confirm();
+    confirm();
+    await _frames(tester);
+    expect(rpc.calls, ['dsh.web.open']);
+    platform.last.navigation.onPageFinished!(testRoot.toString());
+    carrier.replace(RemoteHostSession(rpc: next, capabilities: const ['dsh.web.v1']));
+    await _frames(tester);
+    confirm(); // A callback retained from the first session.
+    await _frames(tester);
+    expect(rpc.calls, ['dsh.web.open', 'dsh.web.close']);
+    expect(next.calls, isEmpty);
+    expect(find.text(appL10n.commonContinue), findsOneWidget);
+    await tester.tap(find.text(appL10n.commonContinue));
+    await _frames(tester);
+    expect(next.calls, ['dsh.web.open']);
+    platform.last.navigation.onPageFinished!(testRoot.toString());
+    await remove(tester);
+    expect(next.calls, ['dsh.web.open', 'dsh.web.close']);
+  });
+
+  testWidgets('iOS relay opens directly without the Android Lite notice', (tester) async {
+    await pump(tester, os: 'ios');
+    await tester.tap(find.text('open'));
+    await _frames(tester);
+    expect(find.text(appL10n.commonContinue), findsNothing);
+    expect(rpc.calls, ['dsh.web.open']);
+    platform.last.navigation.onPageFinished!(testRoot.toString());
+    await remove(tester);
+  });
 
   testWidgets('网页版 follows the fresh session capability and its replacement', (tester) async {
     carrier.current = RemoteHostSession(rpc: rpc, capabilities: const []);
@@ -210,6 +286,9 @@ void main() {
     tap();
     await _frames(tester);
     expect(find.byType(RemoteWebPage), findsOneWidget);
+    expect(rpc.calls, isEmpty);
+    await tester.tap(find.text(appL10n.commonContinue));
+    await _frames(tester);
     expect(rpc.calls, ['dsh.web.open']);
     final web = platform.last;
     final exchange = web.exchanges.single;
@@ -282,6 +361,8 @@ void main() {
     await _frames(tester);
     expect(find.text('handle'), findsOneWidget);
     expect(find.byTooltip(appL10n.commonBack), findsNothing);
+    await tester.tap(find.text(appL10n.commonContinue));
+    await _frames(tester);
     platform.last.navigation.onPageFinished!(testRoot.toString());
     await remove(tester);
   });

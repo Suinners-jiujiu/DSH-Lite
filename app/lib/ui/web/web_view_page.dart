@@ -664,6 +664,7 @@ class _WebViewPageState extends State<WebViewPage> {
   void _open() {
     _files.invalidate();
     final controller = _controller = WebViewController();
+    _openBridgeReady = false;
     _loading = true;
     _progress = 0;
     _error = null;
@@ -673,6 +674,8 @@ class _WebViewPageState extends State<WebViewPage> {
   }
 
   Future<void> _setUp(WebViewController controller) async {
+    bool hostPageStarted = false;
+    bool onHost(String url) => dshWebNavigation(widget.url, url, true) == DshWebNavigation.stay;
     await Future.wait(
       [
         controller.setJavaScriptMode(JavaScriptMode.unrestricted),
@@ -681,9 +684,12 @@ class _WebViewPageState extends State<WebViewPage> {
           NavigationDelegate(
             // DSH Web keeps to its own origin; other pages open in the browser.
             onNavigationRequest: widget.dshWeb ? _onDshWebNavigation : null,
-            onPageStarted: (_) {
+            onPageStarted: (url) {
               if (!mounted || _gone || controller != _controller) return;
+              hostPageStarted = widget.dshWeb && onHost(url);
               _files.invalidate();
+              _document++;
+              _openBridgeReady = false;
               _set(() {
                 _loading = true;
                 _error = null;
@@ -693,8 +699,11 @@ class _WebViewPageState extends State<WebViewPage> {
               if (!mounted || _gone || controller != _controller) return;
               _set(() => _progress = p);
             },
-            onPageFinished: (_) {
+            onPageFinished: (url) {
               if (!mounted || _gone || controller != _controller) return;
+              // A new Android WebView can finish its initial document before
+              // the requested host starts. Keep queued opens for that host.
+              if (widget.dshWeb && (!hostPageStarted || !onHost(url))) return;
               _set(() => _loading = false);
               _appliedInsets = null;
               _applyInsets();
@@ -703,7 +712,7 @@ class _WebViewPageState extends State<WebViewPage> {
               if (widget.dshWeb) unawaited(_injectOpenBridge());
               if (widget.dshWeb) unawaited(_injectSidebarBridge());
               if (widget.dshWeb && widget.onSession != null) {
-                unawaited(_injectStateBridge());
+                unawaited(_injectStateBridge(controller, _document));
               }
             },
             onWebResourceError: (error) {
@@ -730,7 +739,7 @@ class _WebViewPageState extends State<WebViewPage> {
         if (widget.dshWeb && widget.link != null)
           controller.addJavaScriptChannel('DshAppCompose', onMessageReceived: (m) => widget.link?._composed(m.message)),
         if (widget.dshWeb && widget.onSession != null)
-          controller.addJavaScriptChannel('DshAppState', onMessageReceived: _onState),
+          controller.addJavaScriptChannel('DshAppState', onMessageReceived: (message) => _onState(controller, message)),
         // Whether DSH Web's own sidebar drawer covers the page (the seat
         // marker steps aside while it does).
         if (widget.dshWeb) controller.addJavaScriptChannel('DshAppSidebar', onMessageReceived: _onSidebar),
@@ -790,6 +799,11 @@ class _WebViewPageState extends State<WebViewPage> {
   /// Whether [WebViewPage.openTarget] was handed to the page already.
   bool _targetSent = false;
 
+  // onPageFinished precedes the asynchronous bridge asset read and injection.
+  // A selection made in that interval must wait for this document's bridge.
+  int _document = -1;
+  bool _openBridgeReady = false;
+
   /// Whether DSH Web's own sidebar drawer is up (the seat marker steps aside
   /// while it is): reported by `assets/web/dsh_web_sidebar.js`.
   bool _sidebarOpen = false;
@@ -800,20 +814,23 @@ class _WebViewPageState extends State<WebViewPage> {
   /// [DshWebLink] calls wait for the load that works (重试), rather than
   /// being spent on a page with no DSH Web in it.
   Future<void> _injectOpenBridge() async {
-    if (_error != null) return;
+    final controller = _controller;
+    final document = _document;
+    bool current() =>
+        mounted && !_gone && !_loading && _error == null && controller == _controller && document == _document;
     try {
-      await _controller.runJavaScript(await _openBridge());
-      if (_pendingScripts.isNotEmpty) {
-        final scripts = [..._pendingScripts];
-        _pendingScripts.clear();
-        for (final script in scripts) {
-          await _controller.runJavaScript(script);
-        }
+      final source = await _openBridge();
+      if (!current()) return;
+      await controller.runJavaScript(source);
+      while (current() && _pendingScripts.isNotEmpty) {
+        await controller.runJavaScript(_pendingScripts.removeAt(0));
       }
+      if (!current()) return;
+      _openBridgeReady = true;
       final target = widget.openTarget;
       if (_targetSent || target == null || target.isHome) return;
       _targetSent = true;
-      await _controller.runJavaScript(target.openScript);
+      await controller.runJavaScript(target.openScript);
     } catch (_) {
       // Error page without a DOM: the next load injects again.
     }
@@ -855,22 +872,25 @@ class _WebViewPageState extends State<WebViewPage> {
   static Future<String> _stateBridge() =>
       _source('state', () => rootBundle.loadString('assets/web/dsh_web_state.js', cache: false));
 
-  Future<void> _injectStateBridge() async {
+  Future<void> _injectStateBridge(WebViewController controller, int document) async {
     try {
-      await _controller.runJavaScript(await _stateBridge());
+      final source = await _stateBridge();
+      if (!mounted || _gone || _loading || _error != null || controller != _controller || document != _document) return;
+      await controller.runJavaScript('$source($document);');
     } catch (_) {}
   }
 
-  void _onState(JavaScriptMessage message) {
-    final state = DshWebState.parse(message.message);
-    if (state != null && mounted) widget.onSession?.call(state.sessionId);
+  void _onState(WebViewController controller, JavaScriptMessage message) {
+    if (!mounted || _gone || _loading || _error != null || controller != _controller) return;
+    final state = DshWebState.parse(message.message, document: _document);
+    if (state != null) widget.onSession?.call(state.sessionId);
   }
 
   /// [DshWebLink] calls made before the page (and its bridge) loaded.
   final _pendingScripts = <String>[];
 
   Future<void> _run(String script) async {
-    if (_loading || _error != null || _gone) {
+    if (!_openBridgeReady || _loading || _error != null || _gone) {
       _pendingScripts.add(script);
       return;
     }
@@ -1482,9 +1502,12 @@ class DshWebLink {
     String text, {
     List<({String name, String? type, String base64})> files = const [],
     Duration timeout = const Duration(seconds: 30),
+    bool openNewSession = false,
+    ({String? session})? retryFrom,
   }) async {
     final done = Completer<WebComposeResult>();
-    final requestId = _correlateComposeReplies ? '${++_composeNumber}' : null;
+    final bound = _correlateComposeReplies || openNewSession;
+    final requestId = bound ? '${++_composeNumber}' : null;
     if (requestId == null) {
       _composing = done;
     } else {
@@ -1492,13 +1515,16 @@ class DshWebLink {
     }
     final draft = {
       'requestId': ?requestId,
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'composerAttachmentCount': true,
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'requireOpenedTarget': true,
+      if (openNewSession) 'openNewSession': true,
+      if (openNewSession) 'expiresAt': DateTime.now().add(timeout).millisecondsSinceEpoch,
+      if (retryFrom != null) 'retryFrom': retryFrom.session,
+      if (bound) 'composerAttachmentCount': true,
+      if (bound) 'requireOpenedTarget': true,
       'text': text,
       'files': [
         for (final f in files) {'name': f.name, 'type': ?f.type, 'data': f.base64},
       ],
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'guardTextFallback': true,
+      if (bound) 'guardTextFallback': true,
     };
     final script = 'window.__dshAppCompose && window.__dshAppCompose(${jsonEncode(draft)});';
     try {
@@ -1516,16 +1542,16 @@ class DshWebLink {
 
   void _composed(String message) {
     Completer<WebComposeResult>? done;
-    if (_correlateComposeReplies) {
-      try {
-        final reply = jsonDecode(message);
-        if (reply is! Map || reply['requestId'] is! String) return;
+    try {
+      final reply = jsonDecode(message);
+      if (reply is! Map) return;
+      if (reply['requestId'] is String) {
         done = _composeReplies.remove(reply['requestId']);
-      } on FormatException {
-        return;
+      } else if (!_correlateComposeReplies) {
+        done = _composing;
       }
-    } else {
-      done = _composing;
+    } on FormatException {
+      return;
     }
     if (done == null || done.isCompleted) return;
     done.complete(WebComposeResult.parse(message));
@@ -1534,14 +1560,18 @@ class DshWebLink {
 
 /// What [DshWebLink.compose] put in the composer.
 class WebComposeResult {
-  const WebComposeResult({this.text = false, this.files = 0});
+  const WebComposeResult({this.text = false, this.files = 0, this.targetUnavailable = false});
 
   static WebComposeResult parse(String message) {
     try {
       final json = jsonDecode(message);
       if (json is! Map) return const WebComposeResult();
       final files = json['files'];
-      return WebComposeResult(text: json['text'] == true, files: files is int ? files : 0);
+      return WebComposeResult(
+        text: json['text'] == true,
+        files: files is int ? files : 0,
+        targetUnavailable: json['targetUnavailable'] == true,
+      );
     } on FormatException {
       return const WebComposeResult();
     }
@@ -1552,17 +1582,20 @@ class WebComposeResult {
 
   /// How many files the composer took.
   final int files;
+
+  /// The page declined the share before touching a composer.
+  final bool targetUnavailable;
 }
 
-/// The page's stored conversation selection (`DshAppState` channel).
+/// The page's rendered conversation selection (`DshAppState` channel).
 class DshWebState {
   const DshWebState(this.sessionId);
 
   /// Null for anything that isn't a message of ours.
-  static DshWebState? parse(String message) {
+  static DshWebState? parse(String message, {required int document}) {
     try {
       final json = jsonDecode(message);
-      if (json is! Map || !json.containsKey('session')) return null;
+      if (json is! Map || json['document'] != document || !json.containsKey('session')) return null;
       final id = json['session'];
       if (id == null) return const DshWebState(null);
       if (id is! String || id.isEmpty || id.length > 200) return null;

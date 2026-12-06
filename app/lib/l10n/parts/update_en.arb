@@ -1,4 +1,5 @@
 {
+  "updateLiteManual": "Update manually with the signed internal APK",
   "updateCheck": "Check for updates",
   "updateAutoCheck": "Check automatically",
   "updateAutoCheckDaily": "Once a day",

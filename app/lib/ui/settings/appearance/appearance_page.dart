@@ -5,6 +5,8 @@
 // Every picker on the page shares one grid: previews start 16 from the card's
 // edges and sit 12 apart, labels 8 under them (TileStylePicker, AppIconPicker).
 
+import '../../../lite_features.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -107,24 +109,24 @@ class AppearancePage extends ConsumerWidget {
           title: l10n.pluginsFeatureIcons,
           children: [SpotAnchor(spot: Spots.tileStyle, child: const TileStylePicker())],
         ),
-        SettingsSection(
+        if (liteEntertainmentEnabled) SettingsSection(
           title: l10n.pluginsAppIcon,
           children: [
             SpotAnchor(spot: Spots.appIcon, child: const AppIconPicker()),
             if (pictureShortcut) const IconShortcutTile(),
           ],
         ),
-        SettingsSection(
+        if (liteEntertainmentEnabled) SettingsSection(
           title: l10n.launchScreenTitle,
           footer: Text(l10n.launchFooter),
           children: [SpotAnchor(spot: Spots.launchScreen, child: const LaunchScreenSection())],
         ),
-        SettingsSection(
+        if (liteEntertainmentEnabled) SettingsSection(
           title: l10n.wallpaperTitle,
           footer: Text(WallpaperImport.videosHere ? l10n.wallpaperFooterMedia : l10n.wallpaperFooter),
           children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
         ),
-        if (includeThemePacks)
+        if (liteEntertainmentEnabled && includeThemePacks)
           SettingsSection(
             title: AppLocale.isEnglish ? 'Theme Packs & Workshop' : '主题包与创意工坊',
             children: const [ThemePacksSection()],

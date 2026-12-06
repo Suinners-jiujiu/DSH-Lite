@@ -51,14 +51,23 @@ class ConversationPlan {
 
 /// Opens a new conversation like the new-chat button does (same folder and
 /// permission rule), in [plan]'s workspace, with its model.
-Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
-  final conn = ref.read(activeConnectionProvider).value;
-  if (conn == null) throw const DshClosedException('not connected');
+Future<String> startConversation(
+  WidgetRef ref,
+  ConversationPlan plan, {
+  required HostConnection conn,
+  required bool Function() isCurrent,
+}) async {
+  void checkCurrent() {
+    if (!isCurrent()) throw const DshClosedException('schedule owner changed');
+  }
+
+  checkCurrent();
   final String id;
   if (plan.workspaceId == null) {
-    id = await ref.read(sessionsProvider.notifier).create();
+    id = await ref.read(sessionsProvider.notifier).createForConnection(conn, isCurrent: isCurrent);
   } else {
     id = (await conn.client.createSession(workspaceId: plan.workspaceId)).sessionId;
+    checkCurrent();
     final safeMode = ref.read(localRuntimeProvider).status.inSafeMode;
     if (conn.isLocal && !safeMode && ref.read(settingsProvider).autoApproveCommands) {
       try {
@@ -67,8 +76,10 @@ Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
         // Keep the default preset if the command is unavailable.
       }
     }
+    checkCurrent();
     unawaited(ref.read(sessionsProvider.notifier).refresh());
   }
+  checkCurrent();
   if (plan.model case final model?) {
     await conn.client.setModel(
       id,
@@ -110,12 +121,16 @@ Future<ScheduleTask> requestSchedule(
   required String sessionId,
   required String title,
   required String request,
+  bool Function()? isCurrent,
+  bool Function(ScheduleTask)? matchesRule,
+  void Function()? beforePrompt,
   String? timeZone,
   Duration timeout = const Duration(minutes: 2),
   Duration poll = const Duration(seconds: 4),
   Duration settle = const Duration(seconds: 2),
 }) async {
   final known = {for (final t in await client.scheduleCatalog()) t.id};
+  if (isCurrent?.call() == false) throw const DshClosedException('schedule owner changed');
   final done = Completer<ScheduleTask>();
   // Host events can fail before prompt's RPC returns. Observe that interval;
   // the await below still returns the task or throws the same failure.
@@ -134,8 +149,8 @@ Future<ScheduleTask> requestSchedule(
         for (final t in await client.scheduleCatalog())
           if (t.sessionId == sessionId && !known.contains(t.id)) t,
       ];
-      final match = fresh.where((t) => t.title == title).firstOrNull ?? fresh.firstOrNull;
-      if (match != null && !done.isCompleted) done.complete(match);
+      final matching = fresh.where((t) => t.title == title && (matchesRule?.call(t) ?? true));
+      if (isCurrent?.call() != false && matching.length == 1 && !done.isCompleted) done.complete(matching.single);
     } on Object {
       // A failed read is retried by the next event or poll.
     }
@@ -162,6 +177,8 @@ Future<ScheduleTask> requestSchedule(
   });
   final timer = Timer.periodic(poll, (_) => unawaited(check()));
   try {
+    if (isCurrent?.call() == false) throw const DshClosedException('schedule owner changed');
+    beforePrompt?.call();
     await client.prompt(sessionId, request, timeZone: timeZone);
     return await done.future.timeout(
       timeout,

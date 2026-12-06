@@ -7,6 +7,8 @@
 // Pure data: no page widgets here (they are in settings_pages.dart), so any
 // row can import it.
 
+import '../../../lite_features.dart';
+
 import '../../../l10n/l10n.dart';
 
 /// A piece of UI text, resolved in a given language.
@@ -520,7 +522,7 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.medium,
     links: const ['appearance'],
   ),
-  SettingsPageMeta(
+  if (liteEntertainmentEnabled) SettingsPageMeta(
     SettingsPageId.pets,
     title: (l) => l.botsPets,
     group: _look,
@@ -1309,18 +1311,18 @@ final _rows = <SettingSpot>[
   Spots.darkMode,
   Spots.accent,
   Spots.tileStyle,
-  Spots.appIcon,
-  Spots.iconShortcut,
-  Spots.launchScreen,
-  Spots.wallpaper,
-  Spots.petSize,
-  Spots.petQuiet,
-  Spots.petOutsideApp,
-  Spots.petDisplayWhen,
-  Spots.petOverlayShows,
-  Spots.petOverlayFraming,
-  Spots.petMake,
-  Spots.workshop,
+  if (liteEntertainmentEnabled) Spots.appIcon,
+  if (liteEntertainmentEnabled) Spots.iconShortcut,
+  if (liteEntertainmentEnabled) Spots.launchScreen,
+  if (liteEntertainmentEnabled) Spots.wallpaper,
+  if (liteEntertainmentEnabled) Spots.petSize,
+  if (liteEntertainmentEnabled) Spots.petQuiet,
+  if (liteEntertainmentEnabled) Spots.petOutsideApp,
+  if (liteEntertainmentEnabled) Spots.petDisplayWhen,
+  if (liteEntertainmentEnabled) Spots.petOverlayShows,
+  if (liteEntertainmentEnabled) Spots.petOverlayFraming,
+  if (liteEntertainmentEnabled) Spots.petMake,
+  if (liteEntertainmentEnabled) Spots.workshop,
   Spots.uiMode,
   Spots.hardwareEnterSends,
   Spots.chatSuggestions,

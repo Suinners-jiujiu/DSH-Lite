@@ -60,6 +60,32 @@ void main() {
     expect(page.loads, [_url]);
   });
 
+  testWidgets('a finish before the host document starts cannot consume its queued session', (tester) async {
+    final link = DshWebLink();
+    const target = DshWebTarget(sessionId: 'native-handoff');
+    await link.open(target);
+    await _pumpPage(tester, link: link);
+    final page = _web.controllers.single;
+
+    // A cold Android WebView delivered a finish before its first page start.
+    page.delegate!.onPageFinished!(_url.toString());
+    for (var i = 0; i < 5; i++) {
+      await _settle(tester);
+    }
+    expect(page.scripts, isNot(contains(target.openScript)));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    page.start();
+    page.delegate!.onPageFinished!('about:blank');
+    await _settle(tester);
+    expect(page.scripts, isNot(contains(target.openScript)));
+    page.finish();
+    for (var i = 0; i < 40 && !page.scripts.contains(target.openScript); i++) {
+      await _settle(tester);
+    }
+    expect(page.scripts.where((s) => s == target.openScript), hasLength(1));
+  });
+
   testWidgets('leaving the page destroys its WebView once it is out of the tree', (tester) async {
     await _pumpPage(tester);
     final page = _web.controllers.single;

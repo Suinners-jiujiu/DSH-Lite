@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/l10n.dart';
 import '../state/android_features.dart';
 import '../ui/companion/companion_page.dart';
+import '../lite_features.dart';
 import '../ui/features/feature_catalog.dart';
 import '../ui/settings/index/settings_pages.dart';
 import 'app_links.dart';
@@ -50,7 +51,7 @@ void registerPageLink(String id, Widget Function() page) => _registeredPages[id]
 Set<String> get pageLinkIds => {
   ...SettingsIndex.linkIds,
   ...catalogPageLinks,
-  companionPageLink,
+  if (liteEntertainmentEnabled) companionPageLink,
   ..._registeredPages.keys,
 };
 
@@ -69,7 +70,7 @@ String? pageLinkId(Uri uri) {
 /// the chat, as 全部功能 passes it.
 Widget? pageForId(String id, String? sessionId) {
   if (settingsPageForLink(id, sessionId: sessionId) case final page?) return page;
-  if (id == companionPageLink) return const CompanionPage(sections: true);
+  if (liteEntertainmentEnabled && id == companionPageLink) return const CompanionPage(sections: true);
   if (_registeredPages[id] case final page?) return page();
   if (!catalogPageLinks.contains(id)) return null;
   for (final section in featureSections) {
@@ -123,7 +124,12 @@ VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, 
 /// hands it to the router — which opens the page, or shows its toast for one
 /// it doesn't know — and returns true. False for every other link.
 bool openReplyPageLink(BuildContext context, String url) {
-  final uri = Uri.tryParse(url.trim());
+  var uri = Uri.tryParse(url.trim());
+  if (uri != null && uri.scheme == 'dshgo' && uri.host == pageLinkHost) {
+    final candidate = uri.replace(scheme: appLinkScheme);
+    if (pageLinkId(candidate) == null) return false;
+    uri = candidate;
+  }
   if (uri == null || uri.scheme.toLowerCase() != appLinkScheme || uri.host.toLowerCase() != pageLinkHost) {
     return false;
   }

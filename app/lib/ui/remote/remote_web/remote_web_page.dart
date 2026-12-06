@@ -18,7 +18,9 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/android_features.dart';
+import '../../../state/app_info.dart';
 import '../../../state/read_list_identity.dart';
+import '../../../state/remote_web_state.dart';
 import '../../common/empty_view.dart';
 import '../../plugins/islands/island_platform.dart';
 import '../../shell/page_frame.dart';
@@ -35,13 +37,14 @@ import 'remote_web_error.dart';
 /// Current plugin APIs lack isolated profiles/data stores; independent tunnel
 /// origins are NOT full storage isolation. Never clear the app-wide cookie or
 /// local-storage store, which also holds ordinary logins.
-class RemoteWebPage extends StatefulWidget {
+class RemoteWebPage extends ConsumerStatefulWidget {
   const RemoteWebPage({
     super.key,
     required this.carrier,
     required this.session,
     this.trustedTunnelDomains = defaultDshWebTunnelDomains,
     this.leading,
+    this.onCancel,
   });
 
   final RemoteTunnelCarrier carrier;
@@ -51,18 +54,100 @@ class RemoteWebPage extends StatefulWidget {
   /// 网页模式: the native handle, in the back button's seat (the page is the
   /// app's home).
   final Widget? leading;
+  final VoidCallback? onCancel;
 
   @override
-  State<RemoteWebPage> createState() => _RemoteWebPageState();
+  ConsumerState<RemoteWebPage> createState() => _RemoteWebPageState();
 }
 
-class _RemoteWebPageState extends State<RemoteWebPage> {
+class _RemoteWebPageState extends ConsumerState<RemoteWebPage> {
   /// 重试 opens anew: a new view and lease, after the old lease's close.
   int _attempt = 0;
+  bool _accepted = false;
+  bool _leaving = false;
 
   @override
-  Widget build(BuildContext context) =>
-      _RemoteWebView(key: ValueKey(_attempt), page: widget, onRetry: () => setState(() => _attempt++));
+  void didUpdateWidget(RemoteWebPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.carrier, widget.carrier) || !identical(oldWidget.session, widget.session)) {
+      _accepted = false;
+      _leaving = false;
+      _attempt = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = widget;
+    if (AppInfo.name != 'DSH Lite' || ref.watch(operatingSystemProvider) != 'android' || _accepted) {
+      return _RemoteWebView(
+        key: ValueKey((page.carrier, page.session, _attempt)),
+        page: page,
+        onRetry: () => setState(() => _attempt++),
+      );
+    }
+
+    // Check again on tap: the host or its Noise session may already have changed.
+    ref.watch(remoteWebSessionProvider);
+    ref.watch(readListLiveConnectionProvider);
+    bool currentPage() =>
+        mounted &&
+        !_accepted &&
+        !_leaving &&
+        identical(widget.carrier, page.carrier) &&
+        identical(widget.session, page.session) &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    bool currentSession() {
+      final live = ref.read(readListLiveConnectionProvider);
+      return identical(live?.client.carrier, page.carrier) && identical(liveDshWebSession(live), page.session);
+    }
+
+    final available = currentSession();
+    final l10n = context.l10n;
+    return AppPage(
+      title: l10n.remoteWebTitle,
+      showLargeTitle: false,
+      leading: page.leading,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: SafeArea(
+            top: false,
+            child: EmptyView(
+              icon: AppIcons.webApp,
+              title: l10n.remoteWebConsentTitle,
+              message: available ? l10n.remoteWebConsentBody : l10n.remoteWebReconnect,
+              action: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      if (!currentPage()) return;
+                      _leaving = true;
+                      if (page.onCancel case final cancel?) {
+                        cancel();
+                      } else {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                    child: Text(l10n.commonCancel),
+                  ),
+                  if (available)
+                    FilledButton(
+                      onPressed: () {
+                        if (currentPage() && currentSession()) setState(() => _accepted = true);
+                      },
+                      child: Text(l10n.commonContinue),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _RemoteWebView extends ConsumerStatefulWidget {

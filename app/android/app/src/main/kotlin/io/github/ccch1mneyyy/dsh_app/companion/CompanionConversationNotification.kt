@@ -142,7 +142,7 @@ internal object CompanionConversationNotification {
         }
         val open = PendingIntent.getActivity(context, ID,
             Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
-                .setData(Uri.parse("dshgo://open/companion"))
+                .setData(Uri.parse("dshlite://open/companion"))
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val reply = PendingIntent.getService(context, ID,

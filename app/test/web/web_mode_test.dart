@@ -101,6 +101,22 @@ List<Map<String, Object?>> _opened() => [
 Iterable<String> _composeCalls() =>
     _page.scripts.where((s) => s.startsWith('window.__dshAppCompose && window.__dshAppCompose('));
 
+Map<String, dynamic> _draft(String script) =>
+    jsonDecode(script.substring(script.indexOf('({') + 1, script.length - 2)) as Map<String, dynamic>;
+
+void _composeReply(bool text, int files) {
+  final draft = _draft(_composeCalls().single);
+  _page.post('DshAppCompose', jsonEncode({'text': text, 'files': files, 'requestId': ?draft['requestId']}));
+}
+
+Future<Map<String, dynamic>> _androidShare(Map<String, dynamic> draft, String outcome, {String initial = 'old'}) async {
+  final result = await Process.run('node', [
+    'test/web/support/share_target_harness.mjs', 'assets/web/dsh_web_open.js', jsonEncode(draft), outcome, initial,
+  ]);
+  expect(result.exitCode, 0, reason: result.stderr.toString());
+  return jsonDecode(result.stdout.toString()) as Map<String, dynamic>;
+}
+
 Future<ProviderContainer> _pumpHome(
   WidgetTester tester,
   _Window window, {
@@ -200,7 +216,7 @@ void main() {
   group('the conversation follows across modes', () {
     testWidgets('the page reports where it is; the app keeps it', (tester) async {
       final container = await _pumpHome(tester, _windows.first, session: 's1');
-      _page.post('DshAppState', jsonEncode({'session': 's9'}));
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 's9'}));
       await tester.pump();
       expect(container.read(currentSessionProvider), 's9');
       // Its own report doesn't send the page anywhere.
@@ -229,10 +245,33 @@ void main() {
       expect(_opened(), contains(equals({'session': 's1'})));
     });
 
+    testWidgets('retiring host cannot report or queue a conversation on its replacement', (tester) async {
+      final container = await _pumpHome(tester, _windows.first);
+      final old = _page;
+      container.read(currentSessionProvider.notifier).select('old-only');
+      container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
+      old.post('DshAppState', jsonEncode({'document': 0, 'session': 'late-old-report'}));
+      expect(container.read(currentSessionProvider), isNull);
+      container.read(currentSessionProvider.notifier).select('other-only');
+      await pumpFrames(tester, 3);
+      expect(_page, isNot(same(old)));
+      for (var i = 0; i < 20 && _page.loads.isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      _page.finish();
+      for (var i = 0; i < 20 && _opened().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(_opened(), [{'session': 'other-only'}]);
+      expect(_composeCalls(), isEmpty);
+    });
+
     testWidgets('the handle goes back to native with the conversation on screen', (tester) async {
       final container = await _pumpHome(tester, _windows.first, session: 's1');
       await container.read(uiModeProvider.notifier).set(UiMode.web);
-      _page.post('DshAppState', jsonEncode({'session': 's4'}));
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 's4'}));
       await tester.tap(_handle);
       await tester.pumpAndSettle();
       expect(find.text('切回原生界面'), findsOneWidget);
@@ -242,6 +281,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(container.read(uiModeProvider).mode, UiMode.native);
       expect(container.read(currentSessionProvider), 's4');
+    });
+
+    testWidgets('returning to native uses a confirmed blank even after another session was requested', (tester) async {
+      final container = await _pumpHome(tester, _windows.first, session: 'previous');
+      await container.read(uiModeProvider.notifier).set(UiMode.web);
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': null}));
+      expect(container.read(currentSessionProvider), isNull);
+      container.read(currentSessionProvider.notifier).select('missing');
+      await pumpFrames(tester, 2);
+      await tester.tap(_handle);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('切回原生界面'));
+      await tester.pumpAndSettle();
+      expect(container.read(currentSessionProvider), isNull);
+    });
+
+    testWidgets('late reports from a previous document on the same host cannot replace the rendered session', (tester) async {
+      final container = await _pumpHome(tester, _windows.first);
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 'B'}));
+      _page.start();
+      _page.finish();
+      await pumpFrames(tester, 3);
+      _page.post('DshAppState', jsonEncode({'document': 1, 'session': 'C'}));
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 'B'}));
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': null}));
+      expect(container.read(currentSessionProvider), 'C');
+      _page.post('DshAppState', jsonEncode({'document': 1, 'session': null}));
+      expect(container.read(currentSessionProvider), isNull);
     });
 
     // English smoke golden (i18n): the handle and its sheet, light.
@@ -295,19 +362,20 @@ void main() {
           }
         }
         expect(_composeCalls().length, 2);
-        const prefix = 'window.__dshAppCompose && window.__dshAppCompose(';
-        final drafts = [for (final s in _composeCalls()) jsonDecode(s.substring(prefix.length, s.length - 2))];
-        final output = await tester.runAsync(
-          () => Process.run('node', [
+        final drafts = _composeCalls().map(_draft).toList();
+        final replies = await tester.runAsync(() async {
+          if (!ios) {
+            return [for (final draft in drafts) ((await _androidShare(draft, 'opened'))['replies'] as List).single];
+          }
+          final output = await Process.run('node', [
             'test/web/support/compose_pair_harness.mjs',
             'assets/web/dsh_web_open.js',
             jsonEncode(drafts),
-          ]),
-        );
-        expect(output!.exitCode, 0, reason: output.stderr.toString());
-        final actualJS = jsonDecode(output.stdout.toString()) as Map<String, dynamic>;
-        final replies = actualJS['messages'] as List;
-        for (final reply in lateFirst ? replies.take(1) : replies) {
+          ]);
+          expect(output.exitCode, 0, reason: output.stderr.toString());
+          return (jsonDecode(output.stdout.toString()) as Map)['messages'] as List;
+        });
+        for (final reply in lateFirst ? replies!.take(1) : replies!.reversed) {
           _page.post('DshAppCompose', jsonEncode(reply));
           await pumpFrames(tester, 2);
         }
@@ -318,7 +386,6 @@ void main() {
         final copied = <Object?>[
           for (final c in _platformCalls.where((c) => c.method == 'Clipboard.setData')) (c.arguments as Map)['text'],
         ];
-        debugPrint(jsonEncode({'js': actualJS, 'lateFirst': lateFirst, 'copied': copied}));
         return copied;
       } finally {
         await tester.pumpWidget(const SizedBox());
@@ -335,8 +402,12 @@ void main() {
       expect(await runPair(tester, lateFirst: true), ['first ordinary draft', 'second ordinary draft']);
     });
 
-    testWidgets('Android keeps its existing uncorrelated reply contract', (tester) async {
-      expect(await runPair(tester, ios: false), ['first ordinary draft']);
+    testWidgets('Android new-session shares each receive their own paste receipt', (tester) async {
+      expect(await runPair(tester, ios: false), isEmpty);
+    });
+
+    testWidgets('Android expired share cannot acknowledge the next draft', (tester) async {
+      expect(await runPair(tester, ios: false, lateFirst: true), ['first ordinary draft', 'second ordinary draft']);
     });
   });
 
@@ -351,15 +422,13 @@ void main() {
         final script = _composeCalls().single;
         final draft = jsonDecode(script.substring(script.indexOf('({') + 1, script.lastIndexOf(');'))) as Map;
         expect(draft['text'], 'ordinary receipt control');
-        expect(draft.containsKey('composerAttachmentCount'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['composerAttachmentCount'], isTrue);
-        expect(draft.containsKey('requireOpenedTarget'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['requireOpenedTarget'], isTrue);
+        expect(draft['composerAttachmentCount'], isTrue);
+        expect(draft['requireOpenedTarget'], isTrue);
+        expect(draft['openNewSession'], platform == TargetPlatform.android ? true : null);
         _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 0, 'requestId': ?draft['requestId']}));
         await pumpFrames(tester, 2);
         expect(find.byType(SnackBar), findsNothing);
-        expect(draft.containsKey('guardTextFallback'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['guardTextFallback'], isTrue);
+        expect(draft['guardTextFallback'], isTrue);
       } finally {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(milliseconds: 500));
@@ -374,23 +443,31 @@ void main() {
       await _shares.push({'text': '帮我看看这份报价', 'files': <Object>[], 'skipped': <Object>[]});
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await pumpFrames(tester, 3);
-      expect(_opened().last, {'newSession': true});
+      expect(_draft(_composeCalls().single)['openNewSession'], isTrue);
       expect(_composeCalls().single, contains('"text":"帮我看看这份报价"'));
-      _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 0}));
+      _composeReply(true, 0);
       await pumpFrames(tester, 2);
       expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('what the page can\'t take: the text to the clipboard, one short line', (tester) async {
       await _pumpHome(tester, _windows.first);
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 'current'}));
       await _shares.push({'text': '一段分享', 'skipped': <Object>[]});
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await pumpFrames(tester, 3);
-      _page.post('DshAppCompose', jsonEncode({'text': false, 'files': 0}));
+      final js = await tester.runAsync(() => _androidShare(_draft(_composeCalls().single), 'failed'));
+      expect(js!['clicks'], 1);
+      expect(js['pastes'], isEmpty);
+      _page.post('DshAppCompose', jsonEncode((js['replies'] as List).single));
       await pumpFrames(tester, 2);
       final copied = _platformCalls.where((c) => c.method == 'Clipboard.setData').single;
       expect((copied.arguments as Map)['text'], '一段分享');
       expect(find.text('文字已复制，粘贴到输入框即可'), findsOneWidget);
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 'different'}));
+      await tester.tap(find.text('重试'));
+      await pumpFrames(tester, 3);
+      expect(_composeCalls(), hasLength(1));
     });
 
     testWidgets('a pet screenshot reaches the web composer as an unsent image', (tester) async {
@@ -400,17 +477,35 @@ void main() {
       });
       final image = File('${slot.path}/screenshot.png')..writeAsBytesSync(tinyPng);
       await _pumpHome(tester, _windows.first, session: 's1');
+      _page.post('DshAppState', jsonEncode({'document': 0, 'session': 's1'}));
       await _entries.push({'kind': 'screenshot', 'path': image.path});
       for (var i = 0; i < 40 && _composeCalls().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await pumpFrames(tester, 2);
       }
 
-      expect(_opened().last, {'newSession': true});
+      expect(_draft(_composeCalls().single)['openNewSession'], isTrue);
       expect(_composeCalls().single, contains('"name":"screenshot.png"'));
       expect(_composeCalls().single, contains('"type":"image/png"'));
       expect(image.existsSync(), isFalse);
-      _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 1}));
+      final draft = _draft(_composeCalls().single);
+      final failed = await tester.runAsync(() => _androidShare(draft, 'failed'));
+      expect(failed!['pastes'], isEmpty);
+      _page.post('DshAppCompose', jsonEncode((failed['replies'] as List).single));
+      await pumpFrames(tester, 3);
+      await tester.tap(find.text('重试'));
+      await pumpFrames(tester, 3);
+      expect(_composeCalls(), hasLength(2));
+      final retry = _draft(_composeCalls().last);
+      expect(retry['retryFrom'], 's1');
+      expect(retry['files'], draft['files']);
+      expect(retry['requestId'], isNot(draft['requestId']));
+      final moved = await tester.runAsync(() => _androidShare(retry, 'opened', initial: 'another'));
+      expect(moved!['clicks'], 0);
+      expect(moved['pastes'], isEmpty);
+      final opened = await tester.runAsync(() => _androidShare(retry, 'opened', initial: 's1'));
+      expect(opened!['pastes'], [{'active': 'new', 'text': draft['text'], 'files': ['screenshot.png']}]);
+      _page.post('DshAppCompose', jsonEncode((opened['replies'] as List).single));
       await pumpFrames(tester, 2);
     });
 
@@ -453,10 +548,10 @@ void main() {
     });
   });
 
-  testWidgets('the floating pet hears every state and opens its settings from the web home', (tester) async {
+  testWidgets('Lite web home keeps the pet bridge and its settings inactive', (tester) async {
     final native = FakeOverlayNative()..install();
     await _pumpHome(tester, _windows.first);
-    expect(native.methods, contains('push'));
+    expect(native.methods, isNot(contains('push')));
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       FakeOverlayNative.channel.name,
       const StandardMethodCodec().encodeMethodCall(MethodCall('openSettings')),
@@ -465,7 +560,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.byType(PetSettingsPage), findsOneWidget);
+    expect(find.byType(PetSettingsPage), findsNothing);
   });
 
   group('ModeHome', () {

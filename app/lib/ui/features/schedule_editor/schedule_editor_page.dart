@@ -4,10 +4,8 @@
 // where it runs (conversation, workspace, model). One pinned primary button.
 //
 // Edits go through `schedule/update` (the stored record as `expected`, a
-// `change` only when the run time changed). The Host has no create Remote:
-// like the official 「新建」, a new task is created by the conversation's
-// model with `schedule_create`, from an exact request this page writes; the
-// page waits for the task to appear in the catalog.
+// `change` only when the run time changed). Human creation uses the host's
+// schedule/create endpoint. Older hosts create through the chosen conversation.
 
 import 'dart:async';
 import 'dart:convert';
@@ -21,12 +19,14 @@ import '../../../l10n/l10n.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/features_state.dart';
 import '../../../state/hosts_state.dart';
+import '../../../state/read_list_identity.dart';
 import '../../../state/models_state.dart';
 import '../../../state/schedule_editor_state.dart';
 import '../../../state/sessions_state.dart';
 import '../../chat/model_sheet.dart';
 import '../../chat/widgets/question_card.dart';
 import '../../common/discard_guard.dart';
+import '../../common/app_dialog.dart';
 import '../../common/smooth_size.dart';
 import '../../providers/provider_widgets.dart';
 import '../../settings/settings_widgets.dart';
@@ -75,6 +75,9 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
   ModelSelection? _model;
 
   bool _saving = false;
+  bool _createOutcomeUnknown = false;
+  bool _ownerRetired = false;
+  late final HostRef _editorHost;
   ScheduleAuthorization? _authorization;
   String? _authorizationError;
   Map<_F, String> _errors = const {};
@@ -109,6 +112,7 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
   @override
   void initState() {
     super.initState();
+    _editorHost = ref.read(activeHostProvider);
     _clean = _signature();
   }
 
@@ -254,7 +258,7 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
 
   Future<void> _save() async {
     final draft = _draft;
-    if (draft == null) return;
+    if (draft == null || _saving || _createOutcomeUnknown || _ownerRetired) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _formError = null;
@@ -263,22 +267,21 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
     final errors = _validate(draft);
     _showErrors(errors);
     if (errors.isNotEmpty) return;
-    final conn = ref.read(activeConnectionProvider).value;
+    final conn = readListConnection(ref.read(activeConnectionProvider), _editorHost);
     if (conn == null) return setState(() => _formError = context.l10n.commonEngineUnreachable);
-    final authorization = ScheduleAuthorization(
-      conn.client,
-      sessionId: widget.task?.sessionId ?? _sessionId,
-      onChanged: _authorizationChanged,
-    );
+    if (!_isEdit && !conn.client.supportsEndpoint('schedule/create')) return;
+    final authorization = ScheduleAuthorization(conn.client, onChanged: _authorizationChanged);
     _authorization = authorization;
     setState(() {
       _saving = true;
       _authorizationError = null;
     });
     try {
-      await authorization.start();
+      await conn.client.mux.ready();
       if (!_currentSave(authorization)) return;
       if (widget.task case final task?) {
+        await authorization.start();
+        if (!_currentSave(authorization)) return;
         await _saveEdit(authorization, task, draft);
       } else {
         await _create(authorization, draft);
@@ -298,9 +301,11 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
 
   bool _currentSave(ScheduleAuthorization authorization) =>
       mounted &&
+      !_ownerRetired &&
+      ref.read(activeHostProvider) == _editorHost &&
       identical(_authorization, authorization) &&
       authorization.active &&
-      identical(ref.read(activeConnectionProvider).value?.client, authorization.client);
+      identical(readListConnection(ref.read(activeConnectionProvider), _editorHost)?.client, authorization.client);
 
   void _authorizationChanged() {
     if (mounted) setState(() => _authorizationError = null);
@@ -335,6 +340,15 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
       return;
     }
     try {
+      authorization.beginOperation(
+        task.sessionId,
+        'update',
+        (proposed) =>
+            proposed.id == task.id &&
+            proposed.title == title &&
+            proposed.prompt == prompt &&
+            (timing != null ? draft.matchesCreatedTask(proposed) : task.hasSameStoredTiming(proposed)),
+      );
       final result = await client.editSchedule(
         task,
         title: title == task.title ? null : title,
@@ -357,38 +371,102 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
     final client = authorization.client;
     String? sessionId = _sessionId;
     try {
-      sessionId ??= await startConversation(ref, ConversationPlan(workspaceId: _workspaceId, model: _model));
-      if (!_currentSave(authorization)) return;
-      authorization.setSession(sessionId);
       final title = _title.text.trim();
-      final created = await requestSchedule(
-        client,
+      final prompt = _prompt.text.trim();
+      final timing = draft.toTiming()!;
+      final rule = draft.describe(now: _now);
+      final host = ref.read(activeConnectionProvider).value!;
+      final l10n = context.l10n;
+      final approved = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(l10n.featuresScheduleCreateTitle),
+          scrollable: true,
+          content: Text(
+            [title, prompt, '$rule · ${draft.timeZone}', host.label, sessionId ?? l10n.commonNewChat].join('\n\n'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonConfirm)),
+          ],
+        ),
+      );
+      if (approved != true || !_currentSave(authorization)) return;
+      bool current() => _currentSave(authorization);
+      sessionId ??= await startConversation(
+        ref,
+        ConversationPlan(workspaceId: _workspaceId, model: _model),
+        conn: host,
+        isCurrent: current,
+      );
+      if (!_currentSave(authorization)) return;
+      _sessionId = sessionId;
+      // The human endpoint allocates its ID on the Host. Losing a reply cannot
+      // prove that the write failed. Keep this form from replaying that intent.
+      _createOutcomeUnknown = true;
+      var created = await client.createManualSchedule(
         sessionId: sessionId,
         title: title,
-        request: scheduleCreateRequest(
-          title: title,
-          prompt: _prompt.text.trim(),
-          timing: draft.toTiming()!,
-          rule: draft.describe(now: _now),
-        ),
-        timeZone: ref.read(deviceTimeZoneProvider).value,
+        prompt: prompt,
+        timing: timing,
       );
+      if (!current()) return;
+      if (created != null && !draft.matchesCreatedTask(created)) {
+        throw const DshProtocolException('Unexpected schedule timing in creation receipt');
+      }
+      _createOutcomeUnknown = false;
+      if (created == null) {
+        await authorization.start();
+        if (!current()) return;
+        created = await requestSchedule(
+          client,
+          sessionId: sessionId,
+          title: title,
+          isCurrent: current,
+          beforePrompt: () {
+            authorization.beginOperation(
+              sessionId,
+              'create',
+              (proposed) => proposed.title == title && proposed.prompt == prompt && draft.matchesCreatedTask(proposed),
+            );
+            _createOutcomeUnknown = true;
+          },
+          matchesRule: (task) => task.prompt == prompt && draft.matchesCreatedTask(task),
+          request: scheduleCreateRequest(title: title, prompt: prompt, timing: timing, rule: rule),
+          timeZone: ref.read(deviceTimeZoneProvider).value,
+        );
+      }
       if (!mounted || !_currentSave(authorization)) return;
       ref.invalidate(schedulesProvider);
       Navigator.of(context).pop(created);
     } on ScheduleCreateFailure catch (f) {
       if (_currentSave(authorization)) {
         setState(() {
-          _formError = context.l10n.featuresScheduleCreateError(f.message);
+          _formError = _createOutcomeUnknown
+              ? context.l10n.systemActionsResultUnknownDetail
+              : context.l10n.featuresScheduleCreateError(f.message);
           _failedSession = sessionId;
-          // A retry goes to the same conversation, not another new one.
           _sessionId = sessionId;
         });
       }
     } on Object catch (e) {
       if (_currentSave(authorization)) {
         setState(() {
-          _formError = context.l10n.featuresScheduleCreateError(_short(e));
+          if (e is DshRemoteException &&
+              const {
+                'gateway/bad-request',
+                'gateway/arguments-invalid',
+                'schedule/input-invalid',
+                'permission/denied',
+                'schedule-authorization-required',
+                'gateway/method-not-allowed',
+                'METHOD_NOT_ALLOWED',
+              }.contains(e.code)) {
+            _createOutcomeUnknown = false;
+          }
+          _formError = _createOutcomeUnknown
+              ? context.l10n.systemActionsResultUnknownDetail
+              : context.l10n.featuresScheduleCreateError(_short(e));
           _failedSession = sessionId;
           _sessionId = sessionId;
         });
@@ -404,21 +482,36 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
     setState(() {
       _saving = false;
       _authorizationError = null;
-      _formError = context.l10n.commonEngineUnreachable;
+      _formError = _createOutcomeUnknown
+          ? context.l10n.systemActionsResultUnknownDetail
+          : context.l10n.commonEngineUnreachable;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(activeHostProvider, (_, _) => _abandonSave());
-    ref.listen(activeConnectionProvider.select((value) => value.value?.client), (_, client) {
+    ref.listen(activeHostProvider, (_, next) {
+      if (next == _editorHost) return;
+      _abandonSave();
+      setState(() {
+        _ownerRetired = true;
+        _failedSession = null;
+        _sessionId = null;
+        _workspaceId = null;
+        _model = null;
+        _formError = context.l10n.commonEngineUnreachable;
+      });
+    });
+    ref.listen(activeConnectionProvider.select((value) => readListConnection(value, _editorHost)?.client), (_, client) {
       if (_authorization case final authorization? when !identical(authorization.client, client)) _abandonSave();
     });
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    final connected = ref.watch(activeConnectionProvider).value != null;
+    final conn = readListConnection(ref.watch(activeConnectionProvider), _editorHost);
+    final connected = !_ownerRetired && conn != null;
+    final createUnavailable = !_isEdit && conn != null && !conn.client.supportsEndpoint('schedule/create');
     final device = ref.watch(deviceTimeZoneProvider).value;
     if (_draft == null && device != null) _start(device);
     final draft = _draft;
@@ -521,6 +614,9 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
       children: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body)],
     );
     final label = switch ((_saving, _isEdit)) {
+      (false, false) when createUnavailable => _editorHost.kind == HostKind.relay
+          ? l10n.featuresCordisRemoteUnavailable
+          : l10n.remoteWorkspaceErrUnsupported,
       (true, true) => l10n.featuresScheduleSaving,
       (true, false) => l10n.featuresScheduleCreating,
       (false, true) => l10n.commonSave,
@@ -538,7 +634,7 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
             bottom: MediaQuery.viewInsetsOf(context).bottom,
             child: FormBottomBar(
               child: FilledButton(
-                onPressed: !connected || _saving || draft == null ? null : _save,
+                onPressed: !connected || createUnavailable || _saving || _createOutcomeUnknown || draft == null ? null : _save,
                 child: _saving
                     ? Row(
                         mainAxisSize: MainAxisSize.min,

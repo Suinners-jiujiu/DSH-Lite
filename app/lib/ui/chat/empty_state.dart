@@ -1,3 +1,5 @@
+import '../../lite_features.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -86,8 +88,8 @@ List<String> defaultTips() => [
   appL10n.viewTipSwitchHost,
   appL10n.viewTipPasteImage,
   appL10n.viewTipLauncher,
-  appL10n.viewTipPetBubble,
-  appL10n.viewTipPetPlay,
+  if (liteEntertainmentEnabled) appL10n.viewTipPetBubble,
+  if (liteEntertainmentEnabled) appL10n.viewTipPetPlay,
   appL10n.viewTipActivityStrip,
   appL10n.viewTipImageZoom,
   appL10n.viewTipQueuedRecall,
@@ -96,7 +98,7 @@ List<String> defaultTips() => [
   appL10n.viewTipShareSelect,
   appL10n.viewTipChartDrag,
   appL10n.viewTipCopyPath,
-  appL10n.viewTipCompanion,
+  if (liteEntertainmentEnabled) appL10n.viewTipCompanion,
   appL10n.viewTipAnswerInline,
   appL10n.viewTipWallpaper,
 ];

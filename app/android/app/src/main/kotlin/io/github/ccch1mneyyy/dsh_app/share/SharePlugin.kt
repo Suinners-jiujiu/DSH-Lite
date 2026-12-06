@@ -251,7 +251,7 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     companion object {
         const val CHANNEL = "dsh/share"
-        const val ACTION_SHARE = "io.github.ccch1mneyyy.dsh_app.action.SHARE"
+        const val ACTION_SHARE = "org.dshlite.internal.action.SHARE"
 
         /** The action the sender used (ACTION_SEND / ACTION_SEND_MULTIPLE). */
         const val EXTRA_SENT_AS = "io.github.ccch1mneyyy.dsh_app.share.SENT_AS"

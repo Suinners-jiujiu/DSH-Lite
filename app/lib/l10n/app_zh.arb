@@ -2204,6 +2204,11 @@
   "catalogWebSearch": "联网搜索",
   "catalogWebSearchSummary": "搜索服务与预算",
   "catalogPlugins": "插件",
+  "catalogExtensions": "扩展",
+  "catalogMcpWebHint": "打开网页版插件面板。可配置的 MCP 选项取决于当前主机。",
+  "catalogMcpRelayHint": "中继连接会打开网页首页。请在网页里选择对话，再打开「插件」查看这台主机提供的 MCP 设置。",
+  "catalogMcpLocalStartup": "打开本机引擎页面，查看安装或启动状态。引擎就绪后即可访问网页版插件面板。",
+  "catalogExtensionTrust": "安装插件或连接 MCP 服务前，请核对来源，以及它能访问哪些文件或服务。",
   "catalogPluginsSummary": "已安装与插件市场",
   "catalogPluginInventory": "插件清单",
   "catalogPluginInventorySummary": "已加载的全部插件",
@@ -11440,6 +11445,8 @@
   "stateRemoteUploadUnsupported": "这台主机不支持文件上传，请更新主机上的 Remote 插件后重连",
   "stateRemoteUploadTooLarge": "文件超过远程上传协议的大小上限",
   "remoteWebTitle": "DSH Web",
+  "remoteWebConsentTitle": "通过中继打开远程网页？",
+  "remoteWebConsentBody": "DSH Remote 中继会解密此网页连接。中继运营方可以读取网页内容和你的网页会话，包括你查看或输入的消息。",
   "remoteWebOpening": "正在打开 DSH Web…",
   "remoteWebFailed": "没能打开 DSH Web",
   "remoteWebRefresh": "刷新首页",
@@ -16012,6 +16019,7 @@
       }
     }
   },
+  "updateLiteManual": "使用内测签名 APK 手动更新",
   "updateCheck": "检查更新",
   "updateAutoCheck": "自动检查更新",
   "updateAutoCheckDaily": "每天检查一次",

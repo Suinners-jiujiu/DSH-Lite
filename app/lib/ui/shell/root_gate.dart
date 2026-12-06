@@ -1,3 +1,5 @@
+import '../../lite_features.dart';
+
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -388,7 +390,7 @@ class _RootGateState extends ConsumerState<RootGate> {
           chooseRuntime: _chooseRuntime,
           beside: _beside,
           onLocal: _chooseRuntime ? _chooseLocal : null,
-          onTavern: _chooseRuntime ? _chooseTavern : null,
+          onTavern: liteEntertainmentEnabled && _chooseRuntime ? _chooseTavern : null,
           onAppearanceDone: _afterAppearance,
           onAccessDone: _afterAccess,
           onFinished: _afterFinishing,

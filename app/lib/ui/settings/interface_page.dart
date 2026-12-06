@@ -4,6 +4,8 @@
 // preferences the official General settings keep on the host's engine (only
 // the web app reads them; they were 通用设置).
 
+import '../../lite_features.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -58,7 +60,7 @@ class InterfacePage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubSettingsInterface,
       children: [
-        SettingsSection(
+        if (liteEntertainmentEnabled) SettingsSection(
           title: l10n.modeSheetTitle,
           children: [
             SettingsSegmentTile<AppMode>(

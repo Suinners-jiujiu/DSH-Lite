@@ -108,7 +108,9 @@ Future<T?> _wheelSheet<T>(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetTitleBar(title),
-          SizedBox(height: 216, child: _wheelTheme(sheet, wheel((v) => value = v))),
+          Flexible(
+            child: SizedBox(height: 216, child: _wheelTheme(sheet, wheel((v) => value = v))),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 12, SheetTitleBar.inset, 12),
             child: FilledButton(onPressed: () => Navigator.pop(sheet, value), child: Text(context.l10n.commonDone)),

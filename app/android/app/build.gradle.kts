@@ -9,7 +9,7 @@ plugins {
 }
 
 val keyProps = Properties().apply {
-    rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    System.getenv("DSH_LITE_TEST_KEY_PROPERTIES")?.let { file(it).inputStream().use { input -> load(input) } }
 }
 
 // Debug builds use the release key only when it is all there; they are never the build
@@ -18,6 +18,10 @@ val keyProps = Properties().apply {
 val hasWholeReleaseKey = listOf("storeFile", "keyAlias").all { !keyProps.getProperty(it).isNullOrBlank() } &&
     listOf("storePassword", "keyPassword").all { !keyProps.getProperty(it).isNullOrEmpty() } &&
     file(keyProps.getProperty("storeFile")).exists()
+
+check(hasWholeReleaseKey && keyProps.getProperty("keyAlias") == "dsh-lite-internal") {
+    "Set DSH_LITE_TEST_KEY_PROPERTIES to the local DSH Lite internal test keystore properties."
+}
 
 // Side-by-side test builds (tooling/build-apk.sh --side): their own package and launcher
 // name, so they install next to the released app instead of over it. Same signing key.
@@ -32,13 +36,13 @@ abstract class SideShortcuts : DefaultTask() {
 
     @TaskAction
     fun write() {
-        val main = "android:targetPackage=\"io.github.ccch1mneyyy.dsh_app\""
+        val main = "android:targetPackage=\"org.dshlite.internal\""
         val text = source.get().asFile.readText()
         check(main in text) { "shortcuts.xml no longer names the package as $main" }
         val out = outputDir.get().asFile.resolve("xml")
         out.mkdirs()
         out.resolve("shortcuts.xml").writeText(
-            text.replace(main, "android:targetPackage=\"io.github.ccch1mneyyy.dsh_app${suffix.get()}\""))
+            text.replace(main, "android:targetPackage=\"org.dshlite.internal${suffix.get()}\""))
     }
 }
 
@@ -59,6 +63,7 @@ fun buildMinuteVersionCode(): Int {
 
 android {
     namespace = "io.github.ccch1mneyyy.dsh_app"
+    buildFeatures { buildConfig = true }
     compileSdk = flutter.compileSdkVersion
     // The device tests under src/androidTest are AndroidTestCase tests; these platform libraries
     // carry that API (no longer in android.jar). Device-test classpath only.
@@ -72,9 +77,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.ccch1mneyyy.dsh_app"
+        applicationId = "org.dshlite.internal"
         if (sideBuild) applicationIdSuffix = sideSuffix
-        manifestPlaceholders["appLabel"] = if (sideBuild) "DSH Go 测试" else "DSH Go"
+        manifestPlaceholders["appLabel"] = if (sideBuild) "DSH Lite Test" else "DSH Lite"
         // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
         minSdk = 26
         // Target 28 like Termux, so the API 29+ exec restriction on app-private

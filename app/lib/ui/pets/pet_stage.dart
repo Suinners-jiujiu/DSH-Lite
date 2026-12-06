@@ -20,6 +20,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
+import '../../lite_features.dart';
 import '../../pets/pet_mood.dart';
 import '../../pets/pet_overlay_bridge.dart';
 import '../../pets/pet_pack.dart';
@@ -86,6 +87,9 @@ abstract final class PetMetrics {
 /// it keeps out of with [PetAvoid].
 class PetStage extends ConsumerStatefulWidget {
   const PetStage({super.key, this.sessionId, this.aside = false, required this.child});
+
+  static Widget whenEnabled({String? sessionId, bool aside = false, required Widget child}) =>
+      liteEntertainmentEnabled ? PetStage(sessionId: sessionId, aside: aside, child: child) : child;
 
   /// The conversation the page shows (null: a new chat). The pet reads what
   /// it is doing from here.

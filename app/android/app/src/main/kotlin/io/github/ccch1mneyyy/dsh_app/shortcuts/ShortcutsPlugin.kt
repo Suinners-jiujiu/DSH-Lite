@@ -178,7 +178,7 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
 
     companion object {
         const val CHANNEL = "dsh/shortcuts"
-        const val ACTION_ENTRY = "io.github.ccch1mneyyy.dsh_app.action.ENTRY"
+        const val ACTION_ENTRY = "org.dshlite.internal.action.ENTRY"
         const val EXTRA_KIND = "io.github.ccch1mneyyy.dsh_app.entry.KIND"
         const val EXTRA_SESSION = "io.github.ccch1mneyyy.dsh_app.entry.SESSION"
         const val EXTRA_HOST = "io.github.ccch1mneyyy.dsh_app.entry.HOST"

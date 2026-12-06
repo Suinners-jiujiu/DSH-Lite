@@ -22,6 +22,9 @@ class AppUpdateTiles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final update = ref.watch(appUpdateProvider);
+    if (ref.watch(manualApkUpdatesProvider)) {
+      return InfoRow(label: 'DSH Lite', value: context.l10n.updateLiteManual);
+    }
     // No way to check at all; HarmonyOS checks, and its sheet only offers a page.
     if (!update.checkable) return const SizedBox.shrink();
     final controller = ref.read(appUpdateProvider.notifier);

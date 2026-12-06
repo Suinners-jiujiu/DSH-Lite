@@ -6566,6 +6566,36 @@ abstract class L10n {
   /// **'插件'**
   String get catalogPlugins;
 
+  /// No description provided for @catalogExtensions.
+  ///
+  /// In zh, this message translates to:
+  /// **'扩展'**
+  String get catalogExtensions;
+
+  /// No description provided for @catalogMcpWebHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开网页版插件面板。可配置的 MCP 选项取决于当前主机。'**
+  String get catalogMcpWebHint;
+
+  /// No description provided for @catalogMcpRelayHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'中继连接会打开网页首页。请在网页里选择对话，再打开「插件」查看这台主机提供的 MCP 设置。'**
+  String get catalogMcpRelayHint;
+
+  /// No description provided for @catalogMcpLocalStartup.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本机引擎页面，查看安装或启动状态。引擎就绪后即可访问网页版插件面板。'**
+  String get catalogMcpLocalStartup;
+
+  /// No description provided for @catalogExtensionTrust.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装插件或连接 MCP 服务前，请核对来源，以及它能访问哪些文件或服务。'**
+  String get catalogExtensionTrust;
+
   /// No description provided for @catalogPluginsSummary.
   ///
   /// In zh, this message translates to:
@@ -35040,6 +35070,18 @@ abstract class L10n {
   /// **'DSH Web'**
   String get remoteWebTitle;
 
+  /// No description provided for @remoteWebConsentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过中继打开远程网页？'**
+  String get remoteWebConsentTitle;
+
+  /// No description provided for @remoteWebConsentBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH Remote 中继会解密此网页连接。中继运营方可以读取网页内容和你的网页会话，包括你查看或输入的消息。'**
+  String get remoteWebConsentBody;
+
   /// No description provided for @remoteWebOpening.
   ///
   /// In zh, this message translates to:
@@ -48707,6 +48749,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'{count} 个脚本没有运行'**
   String tavernChatScriptsSkipped(int count);
+
+  /// No description provided for @updateLiteManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用内测签名 APK 手动更新'**
+  String get updateLiteManual;
 
   /// No description provided for @updateCheck.
   ///

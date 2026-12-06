@@ -39,7 +39,7 @@ class LaunchLayer extends StatelessWidget {
     valueListenable: LaunchController.active,
     builder: (context, controller, _) {
       if (controller == null) return const SizedBox.shrink();
-      final overlay = LaunchOverlay(key: ObjectKey(controller), controller: controller);
+      final overlay = LaunchOverlay(key: ObjectKey(controller), controller: controller, reduceMotion: true);
       return controller.snapshot.coldEngine ? _EngineWatch(controller: controller, child: overlay) : overlay;
     },
   );

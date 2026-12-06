@@ -96,7 +96,7 @@ class CompanionWidgetProvider : AppWidgetProvider() {
             val open = PendingIntent.getActivity(
                 context,
                 0,
-                Intent(Intent.ACTION_VIEW, Uri.parse("dshgo://open/companion"))
+                Intent(Intent.ACTION_VIEW, Uri.parse("dshlite://open/companion"))
                     .setPackage(context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

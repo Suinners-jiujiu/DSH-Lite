@@ -3740,6 +3740,24 @@ class L10nEn extends L10n {
   String get catalogPlugins => 'Plugins';
 
   @override
+  String get catalogExtensions => 'Extensions';
+
+  @override
+  String get catalogMcpWebHint => 'Open the web plugin panel. Available MCP settings depend on the host.';
+
+  @override
+  String get catalogMcpRelayHint =>
+      'The relay opens the web home page. Select your chat there, then open Plugins to see which MCP settings this host offers.';
+
+  @override
+  String get catalogMcpLocalStartup =>
+      'Open the local engine page to check installation or startup. The web plugin panel is available once the engine is ready.';
+
+  @override
+  String get catalogExtensionTrust =>
+      'Before installing a plugin or connecting an MCP server, check its source and which files or services it can access.';
+
+  @override
   String get catalogPluginsSummary => 'Installed plugins and markets';
 
   @override
@@ -20129,6 +20147,13 @@ class L10nEn extends L10n {
   String get remoteWebTitle => 'DSH Web';
 
   @override
+  String get remoteWebConsentTitle => 'Open this remote web page?';
+
+  @override
+  String get remoteWebConsentBody =>
+      'The DSH Remote relay decrypts this web connection. Its operator can read the page content and your web session, including messages you view or enter.';
+
+  @override
   String get remoteWebOpening => 'Opening DSH Web…';
 
   @override
@@ -28013,6 +28038,9 @@ class L10nEn extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get updateLiteManual => 'Update manually with the signed internal APK';
 
   @override
   String get updateCheck => 'Check for updates';

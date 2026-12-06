@@ -1595,7 +1595,7 @@
           assets: hosted.assets,
           fileText: hosted.fileText,
           // The app opens the same link (the key stays in the fragment).
-          appLink: 'dshgo://' + location.host + location.pathname + location.hash
+          appLink: 'dshlite://' + location.host + location.pathname + location.hash
         });
         return;
       }

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
 
+import '../../lite_features.dart';
+
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -35,6 +37,7 @@ import '../common/pressable.dart';
 import '../common/smooth_size.dart';
 import '../common/read_list_status.dart';
 import '../common/status_dot.dart';
+import '../features/work_area_page.dart';
 import '../onboarding/local_install.dart';
 import '../modes/mode_switch.dart';
 import '../remote/host_status.dart';
@@ -126,6 +129,11 @@ class SessionsDrawer extends ConsumerWidget {
       Future<void>.delayed(AppMotion.slow, onClose);
     }
 
+    void openWorkArea(WorkArea area) {
+      onClose();
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkAreaPage(area)));
+    }
+
     final selecting =
         ref.watch(drawerSelectionProvider.select((s) => s != null)) && ref.watch(drawerScopeProvider)?.readOnly != true;
     // The drawer stays mounted with the shell: it keeps the unread record
@@ -174,7 +182,7 @@ class SessionsDrawer extends ConsumerWidget {
                         ),
                       ),
                       // 模式 and 网页模式, quietly: the one solid element stays 新对话.
-                      const ModeKey(),
+                      if (liteEntertainmentEnabled) const ModeKey(),
                       const SizedBox(width: 8),
                       const WebModeKey(tier: GlassTier.pill),
                       const SizedBox(width: 8),
@@ -193,12 +201,31 @@ class SessionsDrawer extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         onDetails: () => onOpen(DrawerDestination.engine),
       ),
+      if (!selecting)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: SessionsDrawer.contentEdge),
+          child: Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            children: [
+              for (final (label, action) in <(String, VoidCallback)>[
+                (context.l10n.chatChat, onClose),
+                (context.l10n.catalogWorkspaces, () => openWorkArea(WorkArea.workspace)),
+                (context.l10n.catalogExtensions, () => openWorkArea(WorkArea.extensions)),
+              ])
+                TextButton(
+                  onPressed: action,
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),
+                  child: Text(label, textAlign: TextAlign.center),
+                ),
+            ],
+          ),
+        ),
       SessionSearchBar(
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
       ),
       // 伙伴小屋 has a fixed place here, whatever list or host is showing.
-      CompanionDrawerRow(
+      if (liteEntertainmentEnabled) CompanionDrawerRow(
         onTap: () {
           Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CompanionPage(sections: true)));
           // Close once the page covers us, so "back" lands on the chat.

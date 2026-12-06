@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SafetyGateTest {
+    @Test fun ownAppGuardUsesTheInstalledVariant() {
+        val installed = io.github.ccch1mneyyy.dsh_app.BuildConfig.APPLICATION_ID
+        val gate = SafetyGate({ PhonePolicies() }, PhoneTasks(), { null })
+        assertEquals("own-app", gate.checkOpen(installed, null)?.rule)
+        assertEquals("own-app", gate.checkRead(installed, null)?.rule)
+        assertEquals(installed, io.github.ccch1mneyyy.dsh_app.phone.background.Proto.APP_PACKAGE)
+        assertEquals(installed, io.github.ccch1mneyyy.dsh_app.phone.background.ProbeActivityContract.PACKAGE)
+        assertEquals(installed, io.github.ccch1mneyyy.dsh_app.diagnostics.SystemImeEvidence.APP_PACKAGE)
+    }
+
     private fun target(label: String = "打开", password: Boolean = false, secret: Boolean = false) =
         TargetInfo("s1", 1, "按钮", label, "example.app", "Example", password, secret, password || secret)
 

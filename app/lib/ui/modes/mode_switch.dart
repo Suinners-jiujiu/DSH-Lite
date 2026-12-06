@@ -5,6 +5,8 @@
 // time: switching pops back to the home first, so back from a mode always
 // lands in 工作.
 
+import '../../lite_features.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -204,6 +206,7 @@ class _Launched extends Notifier<bool> {
 class _ModeLaunchState extends ConsumerState<ModeLaunch> {
   @override
   Widget build(BuildContext context) {
+    if (!liteEntertainmentEnabled) return widget.child;
     final mode = ref.watch(appModeProvider);
     final launched = ref.watch(modeLaunchedProvider);
     if (launched) return widget.child;

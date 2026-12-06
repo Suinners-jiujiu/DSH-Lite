@@ -1,3 +1,5 @@
+import '../../lite_features.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -161,7 +163,7 @@ class HostSheet extends ConsumerWidget {
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [
-                  SettingsTile(
+                  if (liteEntertainmentEnabled) SettingsTile(
                     icon: AppIcons.pet,
                     tinted: false,
                     title: l10n.companionTitle,
